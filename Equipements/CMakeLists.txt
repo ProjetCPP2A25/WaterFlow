@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.16)
+project(WaterFlow_equipements LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets Sql PrintSupport)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Sql PrintSupport)
+add_executable(WaterFlow_equipements main.cpp mainwindow.cpp mainwindow.h mainwindow.ui
+    connection.cpp connection.h equipement.cpp equipement.h resources.qrc)
+target_link_libraries(WaterFlow_equipements PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Sql Qt${QT_VERSION_MAJOR}::PrintSupport)

@@ -1,0 +1,11 @@
+*.pro.user*
+*.user
+build*/
+Debug/
+Release/
+*.exe
+*.o
+*.obj
+*.sqlite
+*.db
+*.pdf
