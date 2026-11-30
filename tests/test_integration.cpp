@@ -21,7 +21,7 @@ static QString val(const QString &sql) {
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
     verifier(Connection::createInstance().createConnection(), "Connexion Oracle");
-    verifier(HistoriqueLivraison::preparerSchema(), "schéma traçabilité (HISTORIQUE_LIVRAISON, ORDRE_TOURNEE)");
+    verifier(HistoriqueLivraison::preparerSchema(), "schéma (HISTORIQUE_LIVRAISON, ORDRE_TOURNEE, ZONE_LIVREUR)");
 
     qInfo() << "0) Itinéraire / ETA (logique pure)";
     verifier(Geo::localiser("Tunis, Lac 2", "").nom == "Lac 2", "géolocalisation par adresse (Lac 2)");
@@ -87,6 +87,41 @@ int main(int argc, char *argv[]) {
                  dep.addSecs(3600), dep.addSecs(5 * 3600), "Planifiée");
     verifier(!L2.ajouter(), "créneau qui chevauche refusé : " + L2.getErreurSql());
     verifier(!c.supprimer(c.getId()), "commande liée à une livraison non supprimable : " + c.erreur());
+
+    qInfo() << "4 bis) Attribution automatique du livreur (zone, charge, 6 h max)";
+    {
+        const QString zt = "Zone Test Attribution";
+        QSqlQuery u;
+        u.prepare("UPDATE EMPLOYE SET ZONE_LIVREUR = :z WHERE ID_EMPLOYE = :e");
+        u.bindValue(":z", zt); u.bindValue(":e", e.getID());
+        verifier(u.exec(), "zone du livreur testeur renseignée (EMPLOYE.ZONE_LIVREUR)");
+
+        // Le testeur a déjà la livraison L (3 h, demain 08:00-11:00, « Planifiée »)
+        const QDateTime apres(dep.date(), QTime(12, 0));
+        AttributionLivreur a = Livraison::attribuerLivreur(zt, apres, apres.addSecs(3 * 3600));
+        verifier(a.idEmploye == e.getID() && a.enCours == 1 && a.minutesJour == 180,
+                 QString("seul livreur de la zone choisi (1 en cours, 3 h ce jour) -> %1").arg(a.nom));
+        a = Livraison::attribuerLivreur(zt, apres, apres.addSecs(4 * 3600));
+        verifier(!a.trouve(), "3 h + 4 h > 6 h : aucun livreur proposé");
+        a = Livraison::attribuerLivreur(zt, dep.addSecs(3600), dep.addSecs(2 * 3600));
+        verifier(!a.trouve(), "créneau qui chevauche : livreur non disponible");
+        a = Livraison::attribuerLivreur("Zone sans livreur", apres, apres.addSecs(3600));
+        verifier(!a.trouve(), "autre zone : aucun livreur proposé");
+
+        Livraison trop(0, ca.getId(), e.getID(), "Livreur Testeur", "999 TUN 0001", zt, "Dépôt", "Sfax",
+                       apres, apres.addSecs(4 * 3600), "Planifiée");
+        verifier(!trop.ajouter(), "enregistrement refusé au-delà de 6 h : " + trop.getErreurSql());
+
+        Employe e2(0, "TESTEUR2", "Livreur", "Livreur", "Logistique", QDate(2025, 1, 1),
+                   "22 000 001", "testeur2@waterflow.tn", "Matin", "Actif");
+        verifier(e2.ajouter(), "second livreur " + e2.erreur());
+        u.bindValue(":z", zt); u.bindValue(":e", e2.getID());
+        u.exec();
+        a = Livraison::attribuerLivreur(zt, apres, apres.addSecs(3600));
+        verifier(a.idEmploye == e2.getID() && a.enCours == 0,
+                 "répartition de charge : le livreur sans livraison en cours est choisi");
+        verifier(e2.supprimer(e2.getID()), "suppression du second livreur " + e2.erreur());
+    }
 
     qInfo() << "5) Livraisons : modification -> Livrée";
     Livraison L3(L.getId(), c.getId(), e.getID(), "Livreur Testeur", "999 TUN 0001", "Tunis Nord",

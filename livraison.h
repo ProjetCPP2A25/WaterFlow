@@ -28,6 +28,15 @@ struct StatsLivraison {
     double dureeMoyenneMinutes = -1;          // départ prévu -> livraison réelle (moyenne)
 };
 
+// Résultat de l'attribution automatique du livreur (Livraison::attribuerLivreur)
+struct AttributionLivreur {
+    int idEmploye = 0;                        // 0 : aucun livreur ne remplit les conditions
+    QString nom;
+    int enCours = 0;                          // livraisons actives (Planifiée, En cours, Retardée)
+    int minutesJour = 0;                      // temps de conduite déjà planifié ce jour-là
+    bool trouve() const { return idEmploye > 0; }
+};
+
 // Colonnes renvoyées par Livraison::rechercher()
 enum ColonneLivraison {
     COL_ID, COL_COMMANDE, COL_CLIENT, COL_LIVREUR, COL_ZONE, COL_DEPART, COL_STATUT,
@@ -51,6 +60,7 @@ public:
     static const QString POSTE_LIVREUR;
     static const QStringList STATUTS;          // Planifiée, En cours, Livrée, Retardée, Échouée
     static constexpr int DELAI_CIBLE_HEURES = 48;   // valeur de référence du cahier
+    static constexpr int MAX_MINUTES_TRAVAIL_JOUR = 6 * 60;   // 6 h de conduite max par jour (sécurité)
 
     Livraison() {}
     Livraison(int id, int idCommande, int idEmploye, const QString &livreur, const QString &vehicule,
@@ -62,6 +72,8 @@ public:
     int getIdCommande() const          { return idCommande; }
     int getIdEmploye() const           { return idEmploye; }
     QString getStatut() const          { return statut; }
+    QString getLivreur() const         { return livreur; }
+    void affecterLivreur(int idLivreur, const QString &nom) { idEmploye = idLivreur; livreur = nom.trimmed(); }
 
     // Contrôle de saisie (règles métier) : chaîne vide si tout est correct
     QString verifier(bool creation = false) const;
@@ -89,6 +101,14 @@ public:
     static QList<ChoixListe> listeLivreurs();                       // Personnel : livreurs actifs
     static QList<ChoixListe> listeCommandes(int idCommandeEnCours); // Commandes à livrer (+ celle en cours)
     static QString statutCommandePour(const QString &statutLivraison);
+
+    // Attribution automatique (répartition de charge) : livreur actif, de la même zone, libre sur
+    // le créneau, avec le moins de livraisons en cours et au plus 6 h de travail ce jour-là
+    // (créneau compris). Une seule requête SQL : COUNT + GROUP BY + HAVING + ORDER BY.
+    static AttributionLivreur attribuerLivreur(const QString &zone, const QDateTime &depart,
+                                               const QDateTime &arrivee, QString *erreur = nullptr);
+    // Minutes de livraison déjà planifiées pour un livreur un jour donné (hors livraison exclue)
+    static int minutesTravailJour(int idEmploye, const QDate &jour, int idLivraisonExclue = 0);
 
 private:
     bool livreurOccupe();                     // chevauchement avec une autre livraison active

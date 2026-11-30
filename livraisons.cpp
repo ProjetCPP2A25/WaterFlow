@@ -171,6 +171,15 @@ void Livraisons::initialiser(Ui::MainWindow *u)
 
     // Zones (référentiel géographique)
     ui->livComboZone->addItems(Geo::zones());
+    ui->livComboZone->setCurrentIndex(0);
+
+    // Bandeau bien visible sous le formulaire : livreur choisi automatiquement par l'application
+    labelAttribution = new QLabel(ui->livLabelAide->parentWidget());
+    labelAttribution->setWordWrap(true);
+    labelAttribution->setTextFormat(Qt::RichText);
+    labelAttribution->setStyleSheet("QLabel { background:#0E3B4F; color:#FFFFFF; border:1px solid #00B4D8; "
+                                    "border-radius:8px; padding:8px 10px; font-size:10pt; }");
+    ui->livLayoutDetails->insertWidget(ui->livLayoutDetails->indexOf(ui->livLabelAide), labelAttribution);
     ui->livComboFiltreZone->addItem("Toutes les zones");
     ui->livComboFiltreZone->addItems(Geo::zones());
 
@@ -314,6 +323,7 @@ void Livraisons::rechargerListes()
     remplirComboTournee();
     actualiser();
     rafraichirIndicateurs();
+    majEstimation();                                   // livreur attribué selon les données à jour
 }
 
 // Livreurs = employés actifs au poste « Livreur » ; commandes = à livrer.
@@ -381,6 +391,47 @@ void Livraisons::majEstimation()
         const QDateTime depart = ui->livDateTimeEditDepart->dateTime();
         if (ui->livDateTimeEditArrivee->dateTime() < depart.addSecs(minutes * 60))
             ui->livDateTimeEditArrivee->setDateTime(depart.addSecs((minutes + 30) * 60));
+        proposerLivreur();
+    }
+}
+
+// Nouvelle livraison : le livreur n'est pas choisi à la main, il est attribué automatiquement.
+// On affiche dès la saisie celui que l'application retiendra (zone + créneau du formulaire).
+void Livraisons::proposerLivreur()
+{
+    if (!ui || !labelAttribution) return;
+    if (idSelectionne() >= 0) {                        // modification : pas d'attribution automatique
+        labelAttribution->hide();
+        return;
+    }
+    labelAttribution->show();
+    const QString zone = ui->livComboZone->currentText();
+    const QDateTime depart = ui->livDateTimeEditDepart->dateTime();
+    const QDateTime arrivee = ui->livDateTimeEditArrivee->dateTime();
+    if (zone.isEmpty()) {
+        labelAttribution->setText("🚚 <b>Livreur automatique :</b> choisissez d'abord une <b>Zone</b>.");
+        return;
+    }
+    if (!depart.isValid() || arrivee <= depart) {
+        labelAttribution->setText("🚚 <b>Livreur automatique :</b> l'arrivée prévue doit être après le départ prévu.");
+        return;
+    }
+
+    const AttributionLivreur choix = Livraison::attribuerLivreur(zone, depart, arrivee);
+    if (choix.trouve()) {
+        const QSignalBlocker b(ui->livComboChauffeur);
+        const int i = ui->livComboChauffeur->findData(choix.idEmploye);
+        if (i >= 0) ui->livComboChauffeur->setCurrentIndex(i);
+        labelAttribution->setText(QString("🚚 <b>Livreur attribué automatiquement : %1</b><br>"
+                                          "Zone %2 · %3 livraison(s) en cours · %4 déjà prévues le %5 "
+                                          "(max %6 h)")
+            .arg(choix.nom.toHtmlEscaped(), zone.toHtmlEscaped()).arg(choix.enCours)
+            .arg(duree(choix.minutesJour), depart.date().toString("dd/MM"))
+            .arg(Livraison::MAX_MINUTES_TRAVAIL_JOUR / 60));
+    } else {
+        labelAttribution->setText(QString("⚠️ <b>Aucun livreur disponible</b> en zone %1 sur ce créneau "
+                                          "(livreur de la zone, libre, et 6 h max par jour). "
+                                          "Changez la zone ou l'heure.").arg(zone.toHtmlEscaped()));
     }
 }
 
@@ -432,6 +483,7 @@ void Livraisons::actualiser()
                                          ui->livComboFiltreZone->currentText(),
                                          Livraison::Tri(ui->livComboTri->currentIndex())));
     ui->livGroupDetails->setTitle("Nouvelle livraison");
+    ui->livComboChauffeur->setEnabled(false);          // plus de sélection : retour en mode création
 }
 
 void Livraisons::viderFormulaire()
@@ -447,6 +499,9 @@ void Livraisons::viderFormulaire()
     ui->livTableView->setCurrentIndex(QModelIndex());
     ui->livGroupDetails->setTitle("Nouvelle livraison");
     ui->livBtnAjouter->setEnabled(true);
+    ui->livComboChauffeur->setEnabled(false);          // attribution automatique à la création
+    ui->livComboChauffeur->setToolTip("Attribué automatiquement : même zone, disponible, le moins de "
+                                      "livraisons en cours, 6 h de travail maximum par jour.");
     commandeChoisie(ui->livComboCommande->currentIndex());
     majEstimation();
 }
@@ -456,6 +511,7 @@ void Livraisons::nouveau()
     viderFormulaire();
     remplirCombos(0, 0);
     commandeChoisie(ui->livComboCommande->currentIndex());
+    majEstimation();                                   // affiche le livreur attribué automatiquement
     ui->livLineEditVehicule->setFocus();
 }
 
@@ -501,14 +557,36 @@ void Livraisons::ajouter()
         QMessageBox::warning(this, "Contrôle de saisie", erreur);
         return;
     }
+
+    // Attribution automatique : l'application choisit elle-même le livreur
+    QString raison;
+    const AttributionLivreur choix = Livraison::attribuerLivreur(ui->livComboZone->currentText(),
+        ui->livDateTimeEditDepart->dateTime(), ui->livDateTimeEditArrivee->dateTime(), &raison);
+    if (!choix.trouve()) {
+        QMessageBox::warning(this, "Aucun livreur disponible", raison);
+        return;
+    }
+    L.affecterLivreur(choix.idEmploye, choix.nom);
+    const int i = ui->livComboChauffeur->findData(choix.idEmploye);
+    if (i >= 0) ui->livComboChauffeur->setCurrentIndex(i);
+
+    const int minutesTotal = choix.minutesJour
+        + int(ui->livDateTimeEditDepart->dateTime().secsTo(ui->livDateTimeEditArrivee->dateTime()) / 60);
     if (L.ajouter()) {
         viderFormulaire();
         remplirCombos(0, 0);
+        majEstimation();                               // nouveau livreur proposé pour la suite
         actualiser();
         rafraichirIndicateurs();
         QMessageBox::information(this, "Livraison planifiée",
-            QString("La livraison n° %1 a été planifiée.\nLa commande liée est passée « %2 ».")
-                .arg(L.getId()).arg(Livraison::statutCommandePour(L.getStatut())));
+            QString("La livraison n° %1 a été planifiée.\nLa commande liée est passée « %2 ».\n\n"
+                    "Livreur attribué automatiquement : %3\n"
+                    "• même zone, libre sur ce créneau ;\n"
+                    "• %4 livraison(s) en cours avant celle-ci (le moins chargé) ;\n"
+                    "• %5 de travail ce jour-là avec cette livraison (maximum %6 h).")
+                .arg(L.getId()).arg(Livraison::statutCommandePour(L.getStatut()), choix.nom)
+                .arg(choix.enCours).arg(duree(minutesTotal))
+                .arg(Livraison::MAX_MINUTES_TRAVAIL_JOUR / 60));
     } else {
         QMessageBox::critical(this, "Échec", "La livraison n'a pas été enregistrée.\n\n" + L.getErreurSql());
     }
@@ -592,6 +670,9 @@ void Livraisons::remplirFormulaire(const QModelIndex &index)
     ui->livDateTimeEditDepart->setDateTime(QDateTime::fromString(v(COL_DEPART), FORMAT_DATE));
     ui->livDateTimeEditArrivee->setDateTime(QDateTime::fromString(v(COL_ARRIVEE), FORMAT_DATE));
     ui->livGroupDetails->setTitle(QString("Livraison n° %1 — %2").arg(v(COL_ID), v(COL_CLIENT)));
+    ui->livComboChauffeur->setEnabled(true);           // réaffectation manuelle possible (6 h max contrôlées)
+    ui->livComboChauffeur->setToolTip(QString());
+    if (labelAttribution) labelAttribution->hide();
     majEstimation();
     if (ui->livCheckHistoriqueSelection->isChecked()) actualiserHistorique();
 }

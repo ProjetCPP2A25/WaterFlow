@@ -130,6 +130,20 @@ bool Livraison::enregistrer(bool creation)
         erreurSql = QString("La commande n° %1 a déjà une livraison en cours.").arg(idCommande);
         return false;
     }
+    // Limitation des heures de travail (risque d'accident) : 6 h de conduite max par jour
+    if (statut == "Planifiée" || statut == "En cours" || statut == "Retardée") {
+        const int deja = minutesTravailJour(idEmploye, dateDepart.date(), id);
+        const int duree = int(dateDepart.secsTo(dateArrivee) / 60);
+        if (deja + duree > MAX_MINUTES_TRAVAIL_JOUR) {
+            erreurSql = QString("%1 dépasserait %2 h de travail le %3 (%4 déjà planifiées + %5 pour cette "
+                                "livraison).")
+                            .arg(livreur).arg(MAX_MINUTES_TRAVAIL_JOUR / 60)
+                            .arg(dateDepart.date().toString("dd/MM/yyyy"))
+                            .arg(QString("%1h%2").arg(deja / 60).arg(deja % 60, 2, 10, QChar('0')))
+                            .arg(QString("%1h%2").arg(duree / 60).arg(duree % 60, 2, 10, QChar('0')));
+            return false;
+        }
+    }
 
     QSqlDatabase db = QSqlDatabase::database();
     if (!db.transaction()) {
@@ -531,4 +545,94 @@ QList<ChoixListe> Livraison::listeCommandes(int idCommandeEnCours)
                   QString("n° %1 — %2").arg(q.value(0).toString(), q.value(1).toString()),
                   q.value(2).toString()});
     return l;
+}
+
+// ---------- ATTRIBUTION AUTOMATIQUE DU LIVREUR (répartition de charge) ----------
+// Durée d'une livraison en minutes (CAST en DATE -> la différence est un nombre de jours)
+static const QString DUREE_MIN =
+    "ROUND((CAST(L.DATE_LIVRAISON_PREVUE AS DATE) - CAST(L.DATE_DEPART_PREVUE AS DATE)) * 1440)";
+
+int Livraison::minutesTravailJour(int idEmp, const QDate &jour, int idLivraisonExclue)
+{
+    QSqlQuery q;
+    q.prepare("SELECT NVL(SUM(" + DUREE_MIN + "), 0) FROM LIVRAISON L "
+              "WHERE L.ID_EMPLOYE = :e AND L.ID_LIVRAISON <> :id AND L.STATUT <> 'Échouée' "
+              "AND L.DATE_DEPART_PREVUE >= :debut AND L.DATE_DEPART_PREVUE < :fin");
+    q.bindValue(":e", idEmp);
+    q.bindValue(":id", idLivraisonExclue);
+    q.bindValue(":debut", QDateTime(jour, QTime(0, 0)));
+    q.bindValue(":fin", QDateTime(jour.addDays(1), QTime(0, 0)));
+    if (!q.exec() || !q.next()) {
+        qDebug() << "Livraison::minutesTravailJour" << q.lastError().text();
+        return 0;
+    }
+    return q.value(0).toInt();
+}
+
+// Règles (dans l'ordre du cahier) :
+//  1. disponible  : employé « Livreur », statut Actif, aucune livraison active qui chevauche le créneau
+//  2. même zone   : EMPLOYE.ZONE_LIVREUR = zone de la livraison
+//                   (si la zone du livreur n'est pas renseignée : il a déjà livré dans cette zone)
+//  3. 6 h max     : minutes déjà planifiées ce jour-là + durée de la nouvelle livraison <= 360 (HAVING)
+//  4. charge      : le moins de livraisons en cours (COUNT ... GROUP BY ... ORDER BY), puis le moins
+//                   d'heures dans la journée, puis le plus petit identifiant (résultat stable)
+AttributionLivreur Livraison::attribuerLivreur(const QString &zone, const QDateTime &depart,
+                                               const QDateTime &arrivee, QString *erreur)
+{
+    AttributionLivreur a;
+    const QString minutesDuJour =
+        "NVL(SUM(CASE WHEN L.DATE_DEPART_PREVUE >= %1 AND L.DATE_DEPART_PREVUE < %2 THEN "
+        + DUREE_MIN + " END), 0)";
+
+    QSqlQuery q;
+    q.prepare(
+        "SELECT E.ID_EMPLOYE, E.PRENOM || ' ' || E.NOM AS LIVREUR, "
+        "       COUNT(CASE WHEN L.STATUT IN ('Planifiée', 'En cours', 'Retardée') THEN 1 END) AS NB_EN_COURS, "
+        "       " + minutesDuJour.arg(":jour1", ":lendemain1") + " AS MINUTES_JOUR "
+        "FROM EMPLOYE E "
+        "LEFT JOIN LIVRAISON L ON L.ID_EMPLOYE = E.ID_EMPLOYE AND L.STATUT <> 'Échouée' "
+        "WHERE LOWER(TRIM(E.POSTE)) = LOWER(:poste) AND E.STATUT = 'Actif' "
+        "  AND (E.ZONE_LIVREUR = :zone1 "
+        "       OR (E.ZONE_LIVREUR IS NULL AND EXISTS (SELECT 1 FROM LIVRAISON Z "
+        "            WHERE Z.ID_EMPLOYE = E.ID_EMPLOYE AND Z.ZONE_GEOGRAPHIQUE = :zone2))) "
+        "  AND NOT EXISTS (SELECT 1 FROM LIVRAISON O WHERE O.ID_EMPLOYE = E.ID_EMPLOYE "
+        "       AND O.STATUT IN ('Planifiée', 'En cours', 'Retardée') "
+        "       AND O.DATE_DEPART_PREVUE < :fin AND O.DATE_LIVRAISON_PREVUE > :debut) "
+        "GROUP BY E.ID_EMPLOYE, E.PRENOM, E.NOM "
+        "HAVING " + minutesDuJour.arg(":jour2", ":lendemain2") + " + :duree <= :max "
+        "ORDER BY NB_EN_COURS ASC, MINUTES_JOUR ASC, E.ID_EMPLOYE ASC");
+
+    const QDateTime jour(depart.date(), QTime(0, 0)), lendemain = jour.addDays(1);
+    q.bindValue(":jour1", jour);
+    q.bindValue(":lendemain1", lendemain);
+    q.bindValue(":poste", POSTE_LIVREUR);
+    q.bindValue(":zone1", zone);
+    q.bindValue(":zone2", zone);
+    q.bindValue(":fin", arrivee);
+    q.bindValue(":debut", depart);
+    q.bindValue(":jour2", jour);
+    q.bindValue(":lendemain2", lendemain);
+    q.bindValue(":duree", int(depart.secsTo(arrivee) / 60));
+    q.bindValue(":max", MAX_MINUTES_TRAVAIL_JOUR);
+
+    if (!q.exec()) {
+        if (erreur) *erreur = "Attribution automatique impossible : " + q.lastError().text();
+        qDebug() << "Livraison::attribuerLivreur" << q.lastError().text();
+        return a;
+    }
+    if (q.next()) {                                    // 1re ligne = livreur le moins chargé
+        a.idEmploye = q.value(0).toInt();
+        a.nom = q.value(1).toString();
+        a.enCours = q.value(2).toInt();
+        a.minutesJour = q.value(3).toInt();
+    } else if (erreur) {
+        *erreur = QString("Aucun livreur ne remplit toutes les conditions pour la zone « %1 » "
+                          "le %2 :\n• employé au poste « %3 », statut Actif, affecté à cette zone ;\n"
+                          "• libre sur le créneau %4 – %5 ;\n"
+                          "• au plus %6 h de travail ce jour-là, cette livraison comprise.")
+                      .arg(zone, depart.date().toString("dd/MM/yyyy"), POSTE_LIVREUR,
+                           depart.toString("HH:mm"), arrivee.toString("HH:mm"))
+                      .arg(MAX_MINUTES_TRAVAIL_JOUR / 60);
+    }
+    return a;
 }

@@ -7,6 +7,7 @@
 namespace Ui { class MainWindow; }
 class QChartView;
 class QTimer;
+class QLabel;
 class CarteTournee;
 
 // Vue + contrôleur du module « Logistique de Livraison ».
@@ -39,6 +40,7 @@ private slots:
     void remplirFormulaire(const QModelIndex &index);
     void commandeChoisie(int index);
     void majEstimation();
+    void proposerLivreur();                       // attribution automatique (aperçu dans le formulaire)
     // Métiers basiques
     void exporterBordereau();
     void exporterListe();
@@ -74,6 +76,7 @@ private:
     QChartView *chartLivreur = nullptr;
     CarteTournee *carte = nullptr;
     QTimer *minuterie = nullptr;
+    QLabel *labelAttribution = nullptr;           // bandeau « Livreur attribué automatiquement »
 
     QVector<Etape> m_tournee;                     // tournée affichée (ordre courant)
     double m_kmInitial = 0.0;                     // longueur avant optimisation
