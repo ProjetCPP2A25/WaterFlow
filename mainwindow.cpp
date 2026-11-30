@@ -19,6 +19,8 @@
 #include <QScrollArea>
 #include <QListWidget>
 #include <QGroupBox>
+#include <QRegularExpressionValidator>
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
@@ -39,17 +41,15 @@ MainWindow::MainWindow(QWidget *parent)
         }
     });
 
-    // 3. Créer toute l'interface de la page Commandes DANS LE CODE
+    // 3. Créer toute l'interface de la page Commandes
     QWidget *page = ui->pageCommandes;
 
-    // --- METTRE TOUTE LA PAGE DANS UN SCROLL AREA ---
     QScrollArea *pageScroll = new QScrollArea();
     pageScroll->setWidgetResizable(true);
 
     QWidget *pageContent = new QWidget();
     QVBoxLayout *mainLayout = new QVBoxLayout(pageContent);
 
-    // Titre
     QLabel *titre = new QLabel("Gestion des Commandes");
     QFont font = titre->font();
     font.setPointSize(14);
@@ -62,6 +62,10 @@ MainWindow::MainWindow(QWidget *parent)
     QGridLayout *formLayout = new QGridLayout(groupBox);
 
     lineEdit_id = new QLineEdit(); lineEdit_id->setMinimumHeight(30);
+    lineEdit_numClient = new QLineEdit(); lineEdit_numClient->setMinimumHeight(30); // NOUVEAU
+    lineEdit_telClient = new QLineEdit(); lineEdit_telClient->setMinimumHeight(30); // NOUVEAU
+    lineEdit_telClient->setValidator(new QRegularExpressionValidator(QRegularExpression("^\\+?[0-9 ]{8,15}$"), lineEdit_telClient));
+
     lineEdit_client = new QLineEdit(); lineEdit_client->setMinimumHeight(30);
     lineEdit_produit = new QLineEdit(); lineEdit_produit->setMinimumHeight(30);
     lineEdit_quantite = new QLineEdit(); lineEdit_quantite->setMinimumHeight(30);
@@ -77,24 +81,28 @@ MainWindow::MainWindow(QWidget *parent)
 
     formLayout->addWidget(new QLabel("ID Commande :"), 0, 0);
     formLayout->addWidget(lineEdit_id, 0, 1);
-    formLayout->addWidget(new QLabel("Client / Société :"), 1, 0);
-    formLayout->addWidget(lineEdit_client, 1, 1);
-    formLayout->addWidget(new QLabel("Produit / Article :"), 2, 0);
-    formLayout->addWidget(lineEdit_produit, 2, 1);
-    formLayout->addWidget(new QLabel("Quantité :"), 3, 0);
-    formLayout->addWidget(lineEdit_quantite, 3, 1);
-    formLayout->addWidget(new QLabel("Date Commande :"), 4, 0);
-    formLayout->addWidget(dateEdit_commande, 4, 1);
-    formLayout->addWidget(new QLabel("Adresse Livraison :"), 5, 0);
-    formLayout->addWidget(lineEdit_adresse, 5, 1);
-    formLayout->addWidget(new QLabel("Date Prévisionnelle :"), 6, 0);
-    formLayout->addWidget(dateEdit_prevue, 6, 1);
-    formLayout->addWidget(new QLabel("Statut :"), 7, 0);
-    formLayout->addWidget(comboBox_statut, 7, 1);
-    formLayout->addWidget(new QLabel("Transporteur :"), 8, 0);
-    formLayout->addWidget(lineEdit_transporteur, 8, 1);
-    formLayout->addWidget(new QLabel("Montant (TND) :"), 9, 0);
-    formLayout->addWidget(lineEdit_montant, 9, 1);
+    formLayout->addWidget(new QLabel("Numéro Client :"), 1, 0); // NOUVEAU
+    formLayout->addWidget(lineEdit_numClient, 1, 1);            // NOUVEAU
+    formLayout->addWidget(new QLabel("Téléphone Client :"), 2, 0); // NOUVEAU
+    formLayout->addWidget(lineEdit_telClient, 2, 1);               // NOUVEAU
+    formLayout->addWidget(new QLabel("Client / Société :"), 3, 0);
+    formLayout->addWidget(lineEdit_client, 3, 1);
+    formLayout->addWidget(new QLabel("Produit / Article :"), 4, 0);
+    formLayout->addWidget(lineEdit_produit, 4, 1);
+    formLayout->addWidget(new QLabel("Quantité :"), 5, 0);
+    formLayout->addWidget(lineEdit_quantite, 5, 1);
+    formLayout->addWidget(new QLabel("Date Commande :"), 6, 0);
+    formLayout->addWidget(dateEdit_commande, 6, 1);
+    formLayout->addWidget(new QLabel("Adresse Livraison :"), 7, 0);
+    formLayout->addWidget(lineEdit_adresse, 7, 1);
+    formLayout->addWidget(new QLabel("Date Prévisionnelle :"), 8, 0);
+    formLayout->addWidget(dateEdit_prevue, 8, 1);
+    formLayout->addWidget(new QLabel("Statut :"), 9, 0);
+    formLayout->addWidget(comboBox_statut, 9, 1);
+    formLayout->addWidget(new QLabel("Transporteur :"), 10, 0);
+    formLayout->addWidget(lineEdit_transporteur, 10, 1);
+    formLayout->addWidget(new QLabel("Montant (TND) :"), 11, 0);
+    formLayout->addWidget(lineEdit_montant, 11, 1);
 
     mainLayout->addWidget(groupBox);
 
@@ -145,14 +153,12 @@ MainWindow::MainWindow(QWidget *parent)
     mainLayout->addWidget(lineEdit_recherche);
     mainLayout->addWidget(comboBox_filtreStatut);
 
-    // Appliquer le layout au contenu, puis le contenu au scroll, puis le scroll à la page
+    // Appliquer le layout
     pageContent->setLayout(mainLayout);
     pageScroll->setWidget(pageContent);
-
     QVBoxLayout *pageLayout = new QVBoxLayout(page);
     pageLayout->addWidget(pageScroll);
     page->setLayout(pageLayout);
-    // ----------------------------------------
 
     // Connexions
     connect(pushButton_ajouter, &QPushButton::clicked, this, &MainWindow::on_pushButton_ajouter_clicked);
@@ -166,19 +172,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(comboBox_filtreStatut, &QComboBox::currentIndexChanged, this, &MainWindow::on_comboBox_filtreStatut_currentIndexChanged);
     connect(tableViewCommandes, &QTableView::clicked, this, &MainWindow::on_tableView_commandes_clicked);
 
-    // Modèle SQL
-    model = new QSqlTableModel(this, Connection::createInstance().getDatabase());
-    model->setTable("COMMANDE");
-    model->select();
-    model->setHeaderData(0, Qt::Horizontal, "ID");
-    model->setHeaderData(1, Qt::Horizontal, "Client");
-    model->setHeaderData(2, Qt::Horizontal, "Produit");
-    model->setHeaderData(3, Qt::Horizontal, "Qté");
-    model->setHeaderData(4, Qt::Horizontal, "Date Cmd");
-    model->setHeaderData(5, Qt::Horizontal, "Adresse");
-    model->setHeaderData(6, Qt::Horizontal, "Date Prév");
-    model->setHeaderData(7, Qt::Horizontal, "Statut");
-    model->setHeaderData(8, Qt::Horizontal, "Montant");
+    // Modèle SQL (on utilise la requête de Commande::afficher pour avoir le stock)
+    QSqlQueryModel *model = Commande().afficher();
     tableViewCommandes->setModel(model);
     tableViewCommandes->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
 
@@ -190,10 +185,10 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-// --- TOUTES LES FONCTIONS SLOTS ---
 void MainWindow::chargerDonnees()
 {
-    if (model) model->select();
+    QSqlQueryModel *model = Commande().afficher();
+    tableViewCommandes->setModel(model);
     calculerStatistiques();
     detecterCommandesInhabituelles();
 }
@@ -201,6 +196,8 @@ void MainWindow::chargerDonnees()
 void MainWindow::on_pushButton_ajouter_clicked()
 {
     QString id = lineEdit_id->text().trimmed();
+    QString numCli = lineEdit_numClient->text().trimmed();
+    QString telCli = lineEdit_telClient->text().trimmed();
     QString client = lineEdit_client->text().trimmed();
     QString produit = lineEdit_produit->text().trimmed();
     int qte = lineEdit_quantite->text().toInt();
@@ -208,20 +205,21 @@ void MainWindow::on_pushButton_ajouter_clicked()
     QString adresse = lineEdit_adresse->text().trimmed();
     QString datePrev = dateEdit_prevue->date().toString("yyyy-MM-dd");
     QString statut = comboBox_statut->currentText();
+    QString transp = lineEdit_transporteur->text().trimmed();
     double montant = lineEdit_montant->text().toDouble();
 
-    if(id.isEmpty() || client.isEmpty() || produit.isEmpty() || lineEdit_quantite->text().isEmpty() || lineEdit_montant->text().isEmpty()) {
+    if(id.isEmpty() || numCli.isEmpty() || telCli.isEmpty() || client.isEmpty() || produit.isEmpty() || lineEdit_quantite->text().isEmpty() || lineEdit_montant->text().isEmpty()) {
         QMessageBox::warning(this, "Erreur de saisie", "Veuillez remplir tous les champs obligatoires.");
         return;
     }
 
-    Commande c(id, client, produit, qte, dateCmd, adresse, datePrev, statut, montant);
+    Commande c(id, numCli, telCli, client, produit, qte, dateCmd, adresse, datePrev, statut, transp, montant);
     if(c.ajouter()) {
-        QMessageBox::information(this, "Succès", "Commande ajoutée !");
+        QMessageBox::information(this, "Succès", "Commande ajoutée et stock mis à jour !");
         chargerDonnees();
         on_pushButton_vider_clicked();
     } else {
-        QMessageBox::critical(this, "Erreur", "Impossible d'ajouter.");
+        QMessageBox::critical(this, "Erreur", "Impossible d'ajouter : stock insuffisant ou base de données !");
     }
 }
 
@@ -232,19 +230,27 @@ void MainWindow::on_pushButton_modifier_clicked()
         QMessageBox::warning(this, "Sélection requise", "Veuillez sélectionner une commande.");
         return;
     }
-    QString id = model->record(index.row()).value(0).toString();
-    Commande c(id, lineEdit_client->text(), lineEdit_produit->text(),
-               lineEdit_quantite->text().toInt(),
-               dateEdit_commande->date().toString("yyyy-MM-dd"),
-               lineEdit_adresse->text(),
-               dateEdit_prevue->date().toString("yyyy-MM-dd"),
-               comboBox_statut->currentText(),
-               lineEdit_montant->text().toDouble());
+
+    QString id = index.sibling(index.row(), 0).data().toString();
+    QString numCli = lineEdit_numClient->text().trimmed();
+    QString telCli = lineEdit_telClient->text().trimmed();
+    QString client = lineEdit_client->text().trimmed();
+    QString produit = lineEdit_produit->text().trimmed();
+    int qte = lineEdit_quantite->text().toInt();
+    QString dateCmd = dateEdit_commande->date().toString("yyyy-MM-dd");
+    QString adresse = lineEdit_adresse->text().trimmed();
+    QString datePrev = dateEdit_prevue->date().toString("yyyy-MM-dd");
+    QString statut = comboBox_statut->currentText();
+    QString transp = lineEdit_transporteur->text().trimmed();
+    double montant = lineEdit_montant->text().toDouble();
+
+    Commande c(id, numCli, telCli, client, produit, qte, dateCmd, adresse, datePrev, statut, transp, montant);
+
     if(c.modifier(id)) {
         QMessageBox::information(this, "Succès", "Commande modifiée !");
         chargerDonnees();
     } else {
-        QMessageBox::critical(this, "Erreur", "Impossible de modifier.");
+        QMessageBox::critical(this, "Erreur", "Impossible de modifier (stock insuffisant ?)");
     }
 }
 
@@ -255,11 +261,11 @@ void MainWindow::on_pushButton_supprimer_clicked()
         QMessageBox::warning(this, "Sélection requise", "Veuillez sélectionner une commande.");
         return;
     }
-    if(QMessageBox::question(this, "Confirmation", "Supprimer cette commande ?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
-        QString id = model->record(index.row()).value(0).toString();
+    if(QMessageBox::question(this, "Confirmation", "Supprimer cette commande ? Le stock sera restitué.", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes) {
+        QString id = index.sibling(index.row(), 0).data().toString();
         Commande c;
         if(c.supprimer(id)) {
-            QMessageBox::information(this, "Supprimé", "Commande supprimée.");
+            QMessageBox::information(this, "Supprimé", "Commande supprimée, stock restitué.");
             chargerDonnees();
         } else {
             QMessageBox::critical(this, "Erreur", "Impossible de supprimer.");
@@ -270,6 +276,8 @@ void MainWindow::on_pushButton_supprimer_clicked()
 void MainWindow::on_pushButton_vider_clicked()
 {
     lineEdit_id->clear();
+    lineEdit_numClient->clear();
+    lineEdit_telClient->clear();
     lineEdit_client->clear();
     lineEdit_produit->clear();
     lineEdit_quantite->clear();
@@ -283,43 +291,50 @@ void MainWindow::on_tableView_commandes_clicked(const QModelIndex &index)
 {
     if(!index.isValid()) return;
     int row = index.row();
-    lineEdit_id->setText(model->record(row).value(0).toString());
-    lineEdit_client->setText(model->record(row).value(1).toString());
-    lineEdit_produit->setText(model->record(row).value(2).toString());
-    lineEdit_quantite->setText(model->record(row).value(3).toString());
-    dateEdit_commande->setDate(QDate::fromString(model->record(row).value(4).toString(), "yyyy-MM-dd"));
-    lineEdit_adresse->setText(model->record(row).value(5).toString());
-    dateEdit_prevue->setDate(QDate::fromString(model->record(row).value(6).toString(), "yyyy-MM-dd"));
-    comboBox_statut->setCurrentText(model->record(row).value(7).toString());
-    lineEdit_montant->setText(model->record(row).value(8).toString());
+    lineEdit_id->setText(index.sibling(row, 0).data().toString());
+    lineEdit_numClient->setText(index.sibling(row, 1).data().toString());
+    lineEdit_telClient->setText(index.sibling(row, 2).data().toString());
+    lineEdit_client->setText(index.sibling(row, 3).data().toString());
+    lineEdit_produit->setText(index.sibling(row, 4).data().toString());
+    lineEdit_quantite->setText(index.sibling(row, 5).data().toString());
+    dateEdit_commande->setDate(QDate::fromString(index.sibling(row, 6).data().toString(), "yyyy-MM-dd"));
+    lineEdit_adresse->setText(index.sibling(row, 7).data().toString());
+    dateEdit_prevue->setDate(QDate::fromString(index.sibling(row, 8).data().toString(), "yyyy-MM-dd"));
+    comboBox_statut->setCurrentText(index.sibling(row, 9).data().toString());
+    lineEdit_transporteur->setText(index.sibling(row, 10).data().toString());
+    lineEdit_montant->setText(index.sibling(row, 11).data().toString());
 }
 
 void MainWindow::on_pushButton_trierDate_clicked()
 {
-    if (model) {
-        model->setSort(4, Qt::DescendingOrder);
-        model->select();
-    }
+    // Le tri est géré directement dans la requête SQL de Commande::afficher()
+    chargerDonnees();
 }
 
 void MainWindow::on_lineEdit_recherche_textChanged(const QString &arg1)
 {
-    if (model) {
-        model->setFilter(QString("CLIENT LIKE '%%1%'").arg(arg1));
-        model->select();
+    for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
+        bool match = false;
+        for(int j = 0; j < tableViewCommandes->model()->columnCount(); ++j) {
+            if(tableViewCommandes->model()->index(i, j).data().toString().contains(arg1, Qt::CaseInsensitive)) {
+                match = true; break;
+            }
+        }
+        tableViewCommandes->setRowHidden(i, !match);
     }
 }
 
 void MainWindow::on_comboBox_filtreStatut_currentIndexChanged(int index)
 {
-    if (!model) return;
     if(index == 0) {
-        model->setFilter("");
-    } else {
-        QString statut = comboBox_filtreStatut->currentText();
-        model->setFilter(QString("STATUT = '%1'").arg(statut));
+        for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) tableViewCommandes->setRowHidden(i, false);
+        return;
     }
-    model->select();
+    QString statutRecherche = comboBox_filtreStatut->currentText();
+    for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
+        QString statut = tableViewCommandes->model()->index(i, 9).data().toString();
+        tableViewCommandes->setRowHidden(i, statut != statutRecherche);
+    }
 }
 
 void MainWindow::on_pushButton_exportCSV_clicked()
@@ -329,11 +344,11 @@ void MainWindow::on_pushButton_exportCSV_clicked()
     QFile file(filename);
     if(file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QTextStream out(&file);
-        out << "ID,Client,Produit,Qte,DateCmd,Adresse,DatePrev,Statut,Montant\n";
-        for(int i = 0; i < model->rowCount(); ++i) {
+        out << "ID,NumClient,TelClient,Client,Produit,Qte,DateCmd,Adresse,DatePrev,Statut,Transporteur,Montant,Stock\n";
+        for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
             QStringList rowData;
-            for(int j = 0; j < 9; ++j) {
-                rowData << model->record(i).value(j).toString();
+            for(int j = 0; j < tableViewCommandes->model()->columnCount(); ++j) {
+                rowData << tableViewCommandes->model()->index(i, j).data().toString();
             }
             out << rowData.join(",") << "\n";
         }
@@ -346,9 +361,9 @@ void MainWindow::on_pushButton_majStatutAuto_clicked()
 {
     int retardCount = 0;
     QDate aujourdhui = QDate::currentDate();
-    for(int i = 0; i < model->rowCount(); ++i) {
-        QString statut = model->record(i).value(7).toString();
-        QDate datePrev = QDate::fromString(model->record(i).value(6).toString(), "yyyy-MM-dd");
+    for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
+        QString statut = tableViewCommandes->model()->index(i, 9).data().toString();
+        QDate datePrev = QDate::fromString(tableViewCommandes->model()->index(i, 8).data().toString(), "yyyy-MM-dd");
         if(statut != "Livrée" && statut != "Annulée" && datePrev < aujourdhui) {
             retardCount++;
         }
@@ -360,9 +375,9 @@ void MainWindow::calculerStatistiques()
 {
     double caTotal = 0.0;
     int attente = 0, preparation = 0, expediee = 0, livree = 0;
-    for(int i = 0; i < model->rowCount(); ++i) {
-        caTotal += model->record(i).value(8).toDouble();
-        QString statut = model->record(i).value(7).toString();
+    for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
+        caTotal += tableViewCommandes->model()->index(i, 11).data().toDouble();
+        QString statut = tableViewCommandes->model()->index(i, 9).data().toString();
         if(statut == "En attente") attente++;
         else if(statut == "En préparation") preparation++;
         else if(statut == "Expédiée") expediee++;
@@ -375,13 +390,13 @@ void MainWindow::calculerStatistiques()
 void MainWindow::detecterCommandesInhabituelles()
 {
     tableWidget_alertes->setRowCount(0);
-    for(int i = 0; i < model->rowCount(); ++i) {
-        int qte = model->record(i).value(3).toInt();
+    for(int i = 0; i < tableViewCommandes->model()->rowCount(); ++i) {
+        int qte = tableViewCommandes->model()->index(i, 5).data().toInt();
         if(qte > 200) {
             int row = tableWidget_alertes->rowCount();
             tableWidget_alertes->insertRow(row);
-            tableWidget_alertes->setItem(row, 0, new QTableWidgetItem(model->record(i).value(0).toString()));
-            tableWidget_alertes->setItem(row, 1, new QTableWidgetItem(model->record(i).value(1).toString()));
+            tableWidget_alertes->setItem(row, 0, new QTableWidgetItem(tableViewCommandes->model()->index(i, 0).data().toString()));
+            tableWidget_alertes->setItem(row, 1, new QTableWidgetItem(tableViewCommandes->model()->index(i, 3).data().toString()));
             tableWidget_alertes->setItem(row, 2, new QTableWidgetItem("Quantité élevée (> 200 unités)"));
         }
     }

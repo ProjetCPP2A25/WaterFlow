@@ -18,7 +18,6 @@
 Commandes::Commandes(QWidget *parent)
     : QWidget(parent)
 {
-    // Plus de ui->setupUi(this). On utilise findChild pour accéder aux widgets.
     QDateEdit* dateCmd = findChild<QDateEdit*>("dateEdit_commande");
     QDateEdit* datePrev = findChild<QDateEdit*>("dateEdit_prevue");
     QTableWidget* tableAlertes = findChild<QTableWidget*>("tableWidget_alertes");
@@ -59,7 +58,7 @@ void Commandes::chargerDonnees()
     for (int i = 0; i < model->rowCount(); ++i) {
         int row = tableCmd->rowCount();
         tableCmd->insertRow(row);
-        for (int j = 0; j < 9; ++j) {
+        for (int j = 0; j < 13; ++j) { // On passe à 13 colonnes
             tableCmd->setItem(row, j, new QTableWidgetItem(model->record(i).value(j).toString()));
         }
     }
@@ -95,7 +94,8 @@ void Commandes::on_pushButton_ajouter_clicked()
         return;
     }
 
-    Commande c(id, client, produit, qte, dateCmdStr, adresse, datePrevStr, statut, montant);
+    // On ajoute "" "" pour les nouveaux champs afin de correspondre au constructeur à 12 arguments
+    Commande c(id, "", "", client, produit, qte, dateCmdStr, adresse, datePrevStr, statut, "", montant);
 
     if(c.ajouter()) {
         QMessageBox::information(this, "Succès", "Commande ajoutée dans la base de données !");
@@ -140,7 +140,8 @@ void Commandes::on_pushButton_modifier_clicked()
     QString statut = comboStatut->currentText();
     double montant = editMontant->text().toDouble();
 
-    Commande c(id, client, produit, qte, dateCmdStr, adresse, datePrevStr, statut, montant);
+    // On ajoute "" "" pour les nouveaux champs
+    Commande c(id, "", "", client, produit, qte, dateCmdStr, adresse, datePrevStr, statut, "", montant);
 
     if(c.modifier(id)) {
         QMessageBox::information(this, "Succès", "Commande modifiée !");

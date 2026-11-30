@@ -241,7 +241,7 @@ void Personnel::rafraichirGraphique(){
 // ---------------------------------------------------------------------------
 void Personnel::viderFormulaire(){
     m_editingId=-1;
-    ui->lineEditNom->clear(); ui->lineEditPrenom->clear(); ui->lineEditPoste->clear();
+    ui->lineEditNom->clear(); ui->lineEditPrenom->clear(); ui->comboPoste->setCurrentIndex(0);
     ui->lineEditTelephone->clear(); ui->lineEditMail->clear();
     ui->dateEditEmbauche->setDate(QDate::currentDate());
     ui->comboDepartementFiche->setCurrentIndex(0);
@@ -259,7 +259,11 @@ void Personnel::remplirFormulaire(int row){
     m_editingId=val(10).toInt();
     ui->lineEditNom->setText(val(1).toString());
     ui->lineEditPrenom->setText(val(2).toString());
-    ui->lineEditPoste->setText(val(3).toString());
+    {   // poste inconnu de la liste (ancienne saisie libre) : on le garde affiché
+        const QString poste=val(3).toString();
+        if(!poste.isEmpty() && ui->comboPoste->findText(poste)<0) ui->comboPoste->addItem(poste);
+        ui->comboPoste->setCurrentText(poste);
+    }
     ui->comboDepartementFiche->setCurrentText(val(4).toString());
     ui->comboShift->setCurrentText(val(5).toString());
     ui->comboStatut->setCurrentText(val(6).toString());
@@ -332,7 +336,7 @@ bool Personnel::lireFormulaire(Employe &e){
     }
     e.setNom(nom);
     e.setPrenom(prenom);
-    e.setPoste(ui->lineEditPoste->text().trimmed());
+    e.setPoste(ui->comboPoste->currentText());
     e.setDepartement(ui->comboDepartementFiche->currentText());
     e.setDateEmbauche(ui->dateEditEmbauche->date());
     e.setTelephone(tel);

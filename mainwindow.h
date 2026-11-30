@@ -42,6 +42,8 @@ private:
     // Widgets créés dans le code
     QTableView *tableViewCommandes;
     QLineEdit *lineEdit_id;
+    QLineEdit *lineEdit_numClient;  // NOUVEAU
+    QLineEdit *lineEdit_telClient;  // NOUVEAU
     QLineEdit *lineEdit_client;
     QLineEdit *lineEdit_produit;
     QLineEdit *lineEdit_quantite;
