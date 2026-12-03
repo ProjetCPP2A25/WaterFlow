@@ -3,23 +3,20 @@
 
 #include <QSqlDatabase>
 #include <QString>
-
-// Patron Singleton : une seule connexion à la base de données pour toute l'application.
-class Connection
-{
+class Connection {
 public:
-    static Connection &instance();
+    static Connection& createInstance();
 
-    bool createconnection();          // ouvre la connexion (appelée une seule fois, dans main)
-    bool isOpen() const;
+    bool createConnection();
+    QSqlDatabase getDatabase() const { return QSqlDatabase::database(); }
     QString lastError() const { return m_erreur; }
 
-    Connection(const Connection &) = delete;
-    Connection &operator=(const Connection &) = delete;
+    Connection(const Connection&) = delete;
+    Connection& operator=(const Connection&) = delete;
 
 private:
     Connection() = default;
     QString m_erreur;
 };
 
-#endif // CONNECTION_H
+#endif

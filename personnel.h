@@ -4,11 +4,10 @@
 #include <QRectF>
 #include <QPainter>
 #include "employe.h"
-#include "auth.h"
 
 class QSqlQueryModel;
 class FiltreEmployes;
-namespace Ui { class Personnel; }
+namespace Ui { class MainWindow; }
 
 // Vue : affiche les données et gère l'interface. Aucune requête SQL ici :
 // tout passe par la classe Employe (Modèle).
@@ -16,15 +15,11 @@ class Personnel : public QWidget
 {
     Q_OBJECT
 public:
+    // Page « Personnel » du mainwindow.ui unique (widget promu) : les widgets de la page sont
+    // créés par Ui::MainWindow ; initialiser() les relie une fois setupUi() terminé.
     explicit Personnel(QWidget *parent = nullptr);
     ~Personnel();
-
-    // Masque dans le menu latéral les sections non autorisées pour l'utilisateur connecté.
-    void appliquerAcces();
-
-signals:
-    // Émis quand un utilisateur autorisé clique sur une autre section du menu.
-    void sectionDemandee(int row);
+    void initialiser(Ui::MainWindow *ui);
 
 private slots:
     void ajouterEmploye();
@@ -33,8 +28,6 @@ private slots:
     void selectionEmploye(const QModelIndex &index);
     void rechercher();
     void exporterAttestation();
-    void menuClique(int row);
-    void deconnecter();
 
 private:
     void actualiser();                 // recharge le modèle (Etmp.afficher()) et rafraîchit la vue
@@ -43,6 +36,7 @@ private:
     void sauvegarder(bool creation);   // creation = true -> ajouter(), sinon modifier()
     void rafraichirPlanning();
     void rafraichirGraphique();
+    void rafraichirIndicateurs();     // cartes KPI de l'en-tête
     void remplirFormulaire(int row);
     void viderFormulaire();
     bool lireFormulaire(Employe &e);   // contrôle de saisie + remplissage de l'objet
@@ -55,6 +49,7 @@ private:
     Employe Etmp;                      // objet utilisé pour appeler afficher() / supprimer()
     QSqlQueryModel *m_model = nullptr; // modèle SQL (source)
     FiltreEmployes *m_filtre = nullptr;// recherche / filtre département / tri
+    QString m_questionOrigine;         // question de l'employé chargé (vide = pas encore de compte)
     int m_editingId = -1;              // id de l'employé en cours de modification (-1 = nouveau)
-    Ui::Personnel *ui;
+    Ui::MainWindow *ui = nullptr;      // non possédé (appartient à MainWindow)
 };

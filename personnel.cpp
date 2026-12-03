@@ -1,6 +1,9 @@
 #include "personnel.h"
-#include "ui_personnel.h"
+#include "ui_mainwindow.h"
 #include "barchart.h"
+#include "session.h"
+#include "itineraire.h"
+#include "animationlivraison.h"
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -30,6 +33,10 @@
 #include <QSortFilterProxyModel>
 #include <QSqlQueryModel>
 #include <QSqlError>
+#include <QScrollArea>
+#include <QVBoxLayout>
+
+namespace {   // classes locales à ce fichier (évite le conflit avec Livraisons)
 
 // ---------------------------------------------------------------------------
 // Pastille colorée (planning)
@@ -74,6 +81,8 @@ public:
     }
 };
 
+} // namespace
+
 // ---------------------------------------------------------------------------
 // Proxy : recherche (ID, nom, prénom, poste) + filtre par département
 // ---------------------------------------------------------------------------
@@ -95,7 +104,11 @@ protected:
         const QAbstractItemModel *m = sourceModel();
         if (!m)
             return true;
-        if (!m_dep.isEmpty() && m->index(row, 4, parent).data().toString() != m_dep)
+        // Filtre par département : on compare la SECTION (un ancien libellé « Logistique » est rangé
+        // avec « Livraisons », « Maintenance » avec « Équipements », etc.)
+        if (!m_dep.isEmpty()
+            && Session::sectionPourDepartement(m->index(row, 4, parent).data().toString())
+                   != Session::sectionPourDepartement(m_dep))
             return false;
         if (m_texte.isEmpty())
             return true;
@@ -110,47 +123,96 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-Personnel::Personnel(QWidget *parent):QWidget(parent),ui(new Ui::Personnel){
-    ui->setupUi(this);
-    ui->labelLogo->setText("◈  WaterFlow");
-    ui->menuLateral->setCurrentRow(1);
-    ui->menuLateral->setFocusPolicy(Qt::NoFocus);
-    const QList<QStyle::StandardPixmap> menuIcons = {
-        QStyle::SP_ComputerIcon, QStyle::SP_DirHomeIcon, QStyle::SP_DriveHDIcon,
-        QStyle::SP_FileDialogDetailedView, QStyle::SP_ArrowRight, QStyle::SP_DialogOpenButton,
-        QStyle::SP_FileDialogInfoView, QStyle::SP_MessageBoxWarning
-    };
-    for (int i=0; i<ui->menuLateral->count() && i<menuIcons.size(); ++i) {
-        ui->menuLateral->item(i)->setIcon(QApplication::style()->standardIcon(menuIcons[i]));
-        ui->menuLateral->item(i)->setSizeHint(QSize(0,44));
+Personnel::Personnel(QWidget *parent):QWidget(parent){}
+Personnel::~Personnel(){}
+
+// Relie la page aux widgets du mainwindow.ui (appelée par MainWindow après setupUi)
+void Personnel::initialiser(Ui::MainWindow *u){
+    ui=u;
+    ui->persBtnAjouter->setIcon(QApplication::style()->standardIcon(QStyle::SP_FileDialogNewFolder));
+    ui->persBtnEnregistrer->setIcon(QApplication::style()->standardIcon(QStyle::SP_DialogSaveButton));
+    ui->persBtnSupprimer->setIcon(QApplication::style()->standardIcon(QStyle::SP_TrashIcon));
+    ui->persBtnExporter->setIcon(QApplication::style()->standardIcon(QStyle::SP_DialogSaveButton));
+
+    // En-tête et indicateurs au même design que la page Livraisons (bandeau animé + cartes KPI)
+    new AnimationLivraison(ui->persHero, AnimationLivraison::Bandeau);
+    const QList<QFrame *> cartes = {ui->persKpiTotal, ui->persKpiActifs, ui->persKpiConge,
+                                    ui->persKpiLivreurs, ui->persKpiComptes};
+    for (QFrame *f : cartes) {
+        f->setProperty("role", "kpi");
+        for (QLabel *l : f->findChildren<QLabel *>())
+            l->setProperty("role", l->objectName().endsWith("Valeur") ? "kpiValeur" : "kpiTexte");
     }
-    ui->btnAjouter->setIcon(QApplication::style()->standardIcon(QStyle::SP_FileDialogNewFolder));
-    ui->btnEnregistrer->setIcon(QApplication::style()->standardIcon(QStyle::SP_DialogSaveButton));
-    ui->btnSupprimer->setIcon(QApplication::style()->standardIcon(QStyle::SP_TrashIcon));
-    ui->btnExporter->setIcon(QApplication::style()->standardIcon(QStyle::SP_DialogSaveButton));
+    ui->persKpiActifs->setProperty("accent", "vert");
+    ui->persKpiConge->setProperty("accent", "orange");
+    ui->persKpiLivreurs->setProperty("accent", "cyan");
+    for (QWidget *w : ui->pagePersonnel->findChildren<QWidget *>()) {   // propriétés posées après setupUi
+        w->style()->unpolish(w);
+        w->style()->polish(w);
+    }
+
+    // La fiche (identité + compte de connexion) défile dans sa carte : la fenêtre garde une hauteur
+    // raisonnable sur un écran de portable ; les boutons Ajouter / Enregistrer / Supprimer restent visibles.
+    {
+        auto *defil = new QScrollArea;
+        defil->setObjectName("persDefilFiche");
+        defil->setWidgetResizable(true);
+        defil->setFrameShape(QFrame::NoFrame);
+        defil->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        auto *contenu = new QWidget;
+        contenu->setProperty("fond", "transparent");
+        auto *lc = new QVBoxLayout(contenu);
+        lc->setContentsMargins(0, 0, 6, 0);
+        const int pos = ui->persLayoutCardFiche->indexOf(ui->persGridFiche);
+        ui->persLayoutCardFiche->removeItem(ui->persGridFiche);
+        lc->addLayout(ui->persGridFiche);
+        lc->addStretch();
+        defil->setWidget(contenu);
+        defil->viewport()->setProperty("fond", "transparent");
+        defil->setStyleSheet("QScrollArea#persDefilFiche { background:transparent; }");
+        ui->persLayoutCardFiche->insertWidget(pos, defil, 1);
+        if (auto *esp = ui->persSpacerFiche) {           // l'espace vide est désormais dans la zone défilante
+            ui->persLayoutCardFiche->removeItem(esp);
+            delete esp;
+        }
+    }
+    // Les questions sont longues : la liste ne doit pas élargir la fiche
+    ui->persComboQuestion->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    ui->persComboQuestion->setMinimumContentsLength(14);
+    ui->persComboZone->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    ui->persComboZone->setMinimumContentsLength(10);
+
+    // Zone de travail : utilisée par l'attribution automatique des livraisons (postes « Livreur »)
+    ui->persComboZone->addItem("— Aucune —", QString());
+    for (const QString &z : Geo::zones())
+        ui->persComboZone->addItem(z, z);
+    connect(ui->persComboPoste, &QComboBox::currentTextChanged, this, [this](const QString &poste) {
+        const bool livreur = poste.trimmed().compare("Livreur", Qt::CaseInsensitive) == 0;
+        ui->persComboZone->setEnabled(livreur);
+        if (!livreur) ui->persComboZone->setCurrentIndex(0);
+    });
+    ui->persComboZone->setEnabled(false);
 
     // Vue (QTableView) <- proxy (recherche / tri) <- modèle SQL (Etmp.afficher())
     m_filtre = new FiltreEmployes(this);
     m_filtre->setDynamicSortFilter(true);
     m_filtre->setSortCaseSensitivity(Qt::CaseInsensitive);
-    ui->tableEmployes->setModel(m_filtre);
-    ui->tableEmployes->setItemDelegateForColumn(6, new StatutDelegate(this));
-    ui->tableEmployes->setSelectionMode(QAbstractItemView::SingleSelection);
+    ui->persTableEmployes->setModel(m_filtre);
+    ui->persTableEmployes->setItemDelegateForColumn(6, new StatutDelegate(this));
+    ui->persTableEmployes->setSelectionMode(QAbstractItemView::SingleSelection);
 
-    connect(ui->btnAjouter,&QPushButton::clicked,this,&Personnel::ajouterEmploye);
-    connect(ui->btnEnregistrer,&QPushButton::clicked,this,&Personnel::enregistrerEmploye);
-    connect(ui->btnSupprimer,&QPushButton::clicked,this,&Personnel::supprimerEmploye);
-    connect(ui->tableEmployes,&QTableView::clicked,this,&Personnel::selectionEmploye);
-    connect(ui->lineEditRecherche,&QLineEdit::textChanged,this,&Personnel::rechercher);
-    connect(ui->comboDepartement,QOverload<int>::of(&QComboBox::currentIndexChanged),this,&Personnel::rechercher);
-    connect(ui->comboTri,QOverload<int>::of(&QComboBox::currentIndexChanged),this,&Personnel::rechercher);
-    connect(ui->btnExporter,&QPushButton::clicked,this,&Personnel::exporterAttestation);
-    connect(ui->menuLateral,&QListWidget::currentRowChanged,this,&Personnel::menuClique);
+    connect(ui->persBtnAjouter,&QPushButton::clicked,this,&Personnel::ajouterEmploye);
+    connect(ui->persBtnEnregistrer,&QPushButton::clicked,this,&Personnel::enregistrerEmploye);
+    connect(ui->persBtnSupprimer,&QPushButton::clicked,this,&Personnel::supprimerEmploye);
+    connect(ui->persTableEmployes,&QTableView::clicked,this,&Personnel::selectionEmploye);
+    connect(ui->persLineEditRecherche,&QLineEdit::textChanged,this,&Personnel::rechercher);
+    connect(ui->persComboDepartement,QOverload<int>::of(&QComboBox::currentIndexChanged),this,&Personnel::rechercher);
+    connect(ui->persComboTri,QOverload<int>::of(&QComboBox::currentIndexChanged),this,&Personnel::rechercher);
+    connect(ui->persBtnExporter,&QPushButton::clicked,this,&Personnel::exporterAttestation);
 
     actualiser();
     viderFormulaire();
 }
-Personnel::~Personnel(){delete ui;}
 
 // ---------------------------------------------------------------------------
 // READ : recharge le modèle depuis la base via la classe Employe
@@ -171,15 +233,40 @@ void Personnel::actualiser()
     appliquerFiltres();
     rafraichirPlanning();
     rafraichirGraphique();
-    ui->labelInfo->setText(QString("Responsable RH · %1 employé(s)").arg(m_model->rowCount()));
+    rafraichirIndicateurs();
+    ui->persLabelInfo->setText(QString("%1 · %2 employé(s)")
+                                   .arg(Session::utilisateur()).arg(m_model->rowCount()));
+}
+
+void Personnel::rafraichirIndicateurs()
+{
+    int actifs = 0, absents = 0, livreurs = 0, comptes = 0;
+    const int n = m_model ? m_model->rowCount() : 0;
+    for (int r = 0; r < n; ++r) {
+        const QString statut = m_model->index(r, 6).data().toString();
+        if (statut == "Actif") ++actifs; else ++absents;
+        if (m_model->index(r, 3).data().toString().trimmed().compare("Livreur", Qt::CaseInsensitive) == 0)
+            ++livreurs;
+        if (m_model->index(r, 13).data().toInt() == 1) ++comptes;
+    }
+    ui->persKpiTotalValeur->setText(QString::number(n));
+    ui->persKpiActifsValeur->setText(QString::number(actifs));
+    ui->persKpiCongeValeur->setText(QString::number(absents));
+    ui->persKpiLivreursValeur->setText(QString::number(livreurs));
+    ui->persKpiComptesValeur->setText(QString::number(comptes));
 }
 
 void Personnel::configurerTable()
 {
-    auto *t = ui->tableEmployes;
+    auto *t = ui->persTableEmployes;
+    if (!m_model || m_model->columnCount() < 14)
+        return;                           // lecture impossible : pas de colonnes à configurer
     t->setColumnHidden(8, true);          // date d'embauche (formulaire)
     t->setColumnHidden(9, true);          // téléphone (formulaire)
     t->setColumnHidden(10, true);         // id_employe numérique
+    t->setColumnHidden(11, true);         // question de sécurité (formulaire)
+    t->setColumnHidden(12, true);         // zone du livreur (formulaire)
+    t->setColumnHidden(13, true);         // compte de connexion créé (indicateurs)
     t->verticalHeader()->setDefaultSectionSize(34);
 
     auto *h = t->horizontalHeader();
@@ -193,17 +280,17 @@ void Personnel::configurerTable()
 
 void Personnel::appliquerFiltres()
 {
-    const QString dep = ui->comboDepartement->currentIndex() == 0
-                            ? QString() : ui->comboDepartement->currentText();
-    m_filtre->setCritere(ui->lineEditRecherche->text(), dep);
-    const bool zVersA = ui->comboTri->currentText().contains("Z → A");
+    const QString dep = ui->persComboDepartement->currentIndex() == 0
+                            ? QString() : ui->persComboDepartement->currentText();
+    m_filtre->setCritere(ui->persLineEditRecherche->text(), dep);
+    const bool zVersA = ui->persComboTri->currentText().contains("Z → A");
     m_filtre->sort(1, zVersA ? Qt::DescendingOrder : Qt::AscendingOrder);
 }
 
 void Personnel::rechercher(){ appliquerFiltres(); }
 
 void Personnel::rafraichirPlanning(){
-    auto*t=ui->tablePlanning;
+    auto*t=ui->persTablePlanning;
     if(!m_model){ t->setRowCount(0); return; }
     const int n=m_model->rowCount();
     t->setRowCount(n);
@@ -224,16 +311,17 @@ void Personnel::rafraichirPlanning(){
 }
 
 void Personnel::rafraichirGraphique(){
-    while(auto*i=ui->layoutGraphique->takeAt(0)){delete i->widget();delete i;}
-    const QStringList labs={"Production","Maintenance","Logistique","Qualité"};
+    while(auto*i=ui->persLayoutGraphique->takeAt(0)){delete i->widget();delete i;}
+    // Une barre par département (= section du menu accessible)
+    const QStringList labs={"Personnel","Équipements","Production","Commandes","Livraisons"};
     QList<int> vals;
-    for(const auto&d:labs){
+    for(int sec=Session::SecPersonnel;sec<=Session::SecLivraisons;++sec){
         int n=0;
         for(int r=0;m_model && r<m_model->rowCount();++r)
-            if(m_model->index(r,4).data().toString()==d) n++;
+            if(Session::sectionPourDepartement(m_model->index(r,4).data().toString())==sec) n++;
         vals<<n;
     }
-    auto*g=new BarChart; g->setData(labs,vals); ui->layoutGraphique->addWidget(g);
+    auto*g=new BarChart; g->setData(labs,vals); ui->persLayoutGraphique->addWidget(g);
 }
 
 // ---------------------------------------------------------------------------
@@ -241,48 +329,75 @@ void Personnel::rafraichirGraphique(){
 // ---------------------------------------------------------------------------
 void Personnel::viderFormulaire(){
     m_editingId=-1;
-    ui->lineEditNom->clear(); ui->lineEditPrenom->clear(); ui->lineEditPoste->clear();
-    ui->lineEditTelephone->clear(); ui->lineEditMail->clear();
-    ui->dateEditEmbauche->setDate(QDate::currentDate());
-    ui->comboDepartementFiche->setCurrentIndex(0);
-    ui->comboShift->setCurrentIndex(0);
-    ui->comboStatut->setCurrentIndex(0);
-    ui->labelTitreFiche->setText("Fiche employé — Nouveau");
-    ui->tableEmployes->clearSelection();
+    ui->persLineEditNom->clear(); ui->persLineEditPrenom->clear(); ui->persComboPoste->setCurrentIndex(0);
+    ui->persLineEditTelephone->clear(); ui->persLineEditMail->clear();
+    ui->persLineEditMotDePasse->clear(); ui->persLineEditReponse->clear();
+    ui->persLineEditMotDePasse->setPlaceholderText("6 caractères minimum");
+    ui->persLineEditReponse->setPlaceholderText("Réponse (non sensible à la casse)");
+    ui->persComboQuestion->setCurrentIndex(0); m_questionOrigine.clear();
+    ui->persComboZone->setCurrentIndex(0);
+    ui->persDateEditEmbauche->setDate(QDate::currentDate());
+    ui->persComboDepartementFiche->setCurrentIndex(0);
+    ui->persComboShift->setCurrentIndex(0);
+    ui->persComboStatut->setCurrentIndex(0);
+    ui->persLabelTitreFiche->setText("Fiche employé — Nouveau");
+    ui->persTableEmployes->clearSelection();
 }
 
 void Personnel::remplirFormulaire(int row){
-    const QAbstractItemModel *m=ui->tableEmployes->model();
+    const QAbstractItemModel *m=ui->persTableEmployes->model();
     if(!m || row<0 || row>=m->rowCount()) return;
     auto val=[&](int c){ return m->index(row,c).data(); };
 
     m_editingId=val(10).toInt();
-    ui->lineEditNom->setText(val(1).toString());
-    ui->lineEditPrenom->setText(val(2).toString());
-    ui->lineEditPoste->setText(val(3).toString());
-    ui->comboDepartementFiche->setCurrentText(val(4).toString());
-    ui->comboShift->setCurrentText(val(5).toString());
-    ui->comboStatut->setCurrentText(val(6).toString());
-    ui->lineEditMail->setText(val(7).toString());
+    ui->persLineEditNom->setText(val(1).toString());
+    ui->persLineEditPrenom->setText(val(2).toString());
+    {   // poste inconnu de la liste (ancienne saisie libre) : on le garde affiché
+        const QString poste=val(3).toString();
+        if(!poste.isEmpty() && ui->persComboPoste->findText(poste)<0) ui->persComboPoste->addItem(poste);
+        ui->persComboPoste->setCurrentText(poste);
+    }
+    {   // département hors liste (ancienne valeur) : on le garde affiché
+        const QString dep=val(4).toString();
+        if(!dep.isEmpty() && ui->persComboDepartementFiche->findText(dep)<0) ui->persComboDepartementFiche->addItem(dep);
+        ui->persComboDepartementFiche->setCurrentText(dep);
+    }
+    {   // question de sécurité ; mot de passe et réponse ne sont jamais réaffichés (hachés en base)
+        const QString q=val(11).toString();
+        if(!q.isEmpty() && ui->persComboQuestion->findText(q)<0) ui->persComboQuestion->addItem(q);
+        if(!q.isEmpty()) ui->persComboQuestion->setCurrentText(q); else ui->persComboQuestion->setCurrentIndex(0);
+        m_questionOrigine=q;
+        ui->persLineEditMotDePasse->clear(); ui->persLineEditReponse->clear();
+        const bool compte=val(13).toInt()==1;
+        ui->persLineEditMotDePasse->setPlaceholderText(compte?"Laisser vide pour ne pas changer":"Aucun compte : saisir un mot de passe");
+        ui->persLineEditReponse->setPlaceholderText(compte?"Laisser vide pour ne pas changer":"Réponse obligatoire");
+    }
+    {   // zone du livreur
+        const int i=ui->persComboZone->findData(val(12).toString());
+        ui->persComboZone->setCurrentIndex(i>=0?i:0);
+    }
+    ui->persComboShift->setCurrentText(val(5).toString());
+    ui->persComboStatut->setCurrentText(val(6).toString());
+    ui->persLineEditMail->setText(val(7).toString());
     const QDate d=val(8).toDate();
-    ui->dateEditEmbauche->setDate(d.isValid()?d:QDate::currentDate());
-    ui->lineEditTelephone->setText(val(9).toString());
-    ui->labelTitreFiche->setText("Fiche employé — "+val(0).toString());
+    ui->persDateEditEmbauche->setDate(d.isValid()?d:QDate::currentDate());
+    ui->persLineEditTelephone->setText(val(9).toString());
+    ui->persLabelTitreFiche->setText("Fiche employé — "+val(0).toString());
 }
 
 void Personnel::selectionEmploye(const QModelIndex &index){ remplirFormulaire(index.row()); }
 
 int Personnel::idSelectionne() const{
-    const auto sel=ui->tableEmployes->selectionModel()->selectedRows();
+    const auto sel=ui->persTableEmployes->selectionModel()->selectedRows();
     if(sel.isEmpty()) return -1;
-    const int id=ui->tableEmployes->model()->index(sel.first().row(),10).data().toInt();
+    const int id=ui->persTableEmployes->model()->index(sel.first().row(),10).data().toInt();
     return id>0?id:-1;
 }
 
 bool Personnel::employeSelectionne(Employe &e) const{
-    const auto sel=ui->tableEmployes->selectionModel()->selectedRows();
+    const auto sel=ui->persTableEmployes->selectionModel()->selectedRows();
     if(sel.isEmpty()) return false;
-    const QAbstractItemModel *m=ui->tableEmployes->model();
+    const QAbstractItemModel *m=ui->persTableEmployes->model();
     const int row=sel.first().row();
     auto val=[&](int c){ return m->index(row,c).data(); };
     e=Employe(val(10).toInt(),val(1).toString(),val(2).toString(),val(3).toString(),val(4).toString(),
@@ -291,11 +406,11 @@ bool Personnel::employeSelectionne(Employe &e) const{
 }
 
 void Personnel::selectionnerParId(int id){
-    const QAbstractItemModel *m=ui->tableEmployes->model();
+    const QAbstractItemModel *m=ui->persTableEmployes->model();
     for(int r=0;r<m->rowCount();++r){
         if(m->index(r,10).data().toInt()==id){
-            ui->tableEmployes->selectRow(r);
-            ui->tableEmployes->scrollTo(m->index(r,0));
+            ui->persTableEmployes->selectRow(r);
+            ui->persTableEmployes->scrollTo(m->index(r,0));
             remplirFormulaire(r);
             return;
         }
@@ -304,41 +419,67 @@ void Personnel::selectionnerParId(int id){
 
 // Contrôle de saisie (en C++) puis remplissage de l'objet Employe
 bool Personnel::lireFormulaire(Employe &e){
-    const QString nom=ui->lineEditNom->text().trimmed(), prenom=ui->lineEditPrenom->text().trimmed();
+    const QString nom=ui->persLineEditNom->text().trimmed(), prenom=ui->persLineEditPrenom->text().trimmed();
     if(nom.isEmpty()||prenom.isEmpty()){
         QMessageBox::warning(this,"Données manquantes","Le nom et le prénom sont obligatoires.");
         return false;
     }
     static const QRegularExpression reTel("^\\+?[0-9\\s.()-]+$");
-    const QString tel=ui->lineEditTelephone->text().trimmed();
+    const QString tel=ui->persLineEditTelephone->text().trimmed();
     if(!tel.isEmpty()){
         int chiffres=0; for(const QChar &c:tel) if(c.isDigit()) ++chiffres;
         if(!reTel.match(tel).hasMatch()||chiffres<8||chiffres>15){
             QMessageBox::warning(this,"Téléphone invalide","Le téléphone doit contenir de 8 à 15 chiffres (ex. 71 123 456 ou +216 71 123 456).");
-            ui->lineEditTelephone->setFocus();
+            ui->persLineEditTelephone->setFocus();
             return false;
         }
     }
     static const QRegularExpression reMail("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-    const QString mail=ui->lineEditMail->text().trimmed();
-    if(!mail.isEmpty() && !reMail.match(mail).hasMatch()){
-        QMessageBox::warning(this,"E-mail invalide","Saisissez une adresse e-mail valide (ex. prenom.nom@societe.com).");
-        ui->lineEditMail->setFocus();
+    const QString mail=ui->persLineEditMail->text().trimmed();
+    if(mail.isEmpty() || !reMail.match(mail).hasMatch()){
+        QMessageBox::warning(this,"E-mail invalide","L'e-mail est obligatoire : c'est l'identifiant de connexion et l'adresse qui reçoit le code de vérification (ex. prenom.nom@societe.com).");
+        ui->persLineEditMail->setFocus();
         return false;
     }
-    if(ui->dateEditEmbauche->date()>QDate::currentDate()){
+    // Compte + question de sécurité : obligatoires à la création, optionnels à la modification (vide = inchangé).
+    // Un employé existant sans compte (créé avant l'intégration) doit en recevoir un à sa prochaine modification.
+    const bool creation=(m_editingId<0);
+    const bool sansCompte=!creation && m_questionOrigine.isEmpty();
+    const QString mdp=ui->persLineEditMotDePasse->text();
+    const QString rep=ui->persLineEditReponse->text().trimmed();
+    const QString question=ui->persComboQuestion->currentText();
+    if((creation||sansCompte||!mdp.isEmpty()) && mdp.size()<6){
+        QMessageBox::warning(this,"Mot de passe invalide","Le mot de passe doit contenir au moins 6 caractères.");
+        ui->persLineEditMotDePasse->setFocus();
+        return false;
+    }
+    if((creation || sansCompte || question!=m_questionOrigine) && rep.isEmpty()){
+        QMessageBox::warning(this,"Question de sécurité","L'employé doit répondre à la question de sécurité (elle sert à récupérer son mot de passe).");
+        ui->persLineEditReponse->setFocus();
+        return false;
+    }
+    if(Session::sectionPourDepartement(ui->persComboDepartementFiche->currentText())==Session::Aucune){
+        QMessageBox::warning(this,"Département","Ce département n'ouvre aucun menu : l'employé ne pourra pas se connecter.\n"
+                             "Choisissez Personnel, Équipements, Production & stocks, Commandes ou Livraisons.");
+        return false;
+    }
+    if(ui->persDateEditEmbauche->date()>QDate::currentDate()){
         QMessageBox::warning(this,"Date invalide","La date d'embauche ne peut pas être dans le futur.");
         return false;
     }
     e.setNom(nom);
     e.setPrenom(prenom);
-    e.setPoste(ui->lineEditPoste->text().trimmed());
-    e.setDepartement(ui->comboDepartementFiche->currentText());
-    e.setDateEmbauche(ui->dateEditEmbauche->date());
+    e.setPoste(ui->persComboPoste->currentText().trimmed());
+    e.setDepartement(ui->persComboDepartementFiche->currentText());
+    e.setDateEmbauche(ui->persDateEditEmbauche->date());
     e.setTelephone(tel);
     e.setMail(mail);
-    e.setShift(ui->comboShift->currentText());
-    e.setStatut(ui->comboStatut->currentText());
+    e.setShift(ui->persComboShift->currentText());
+    e.setStatut(ui->persComboStatut->currentText());
+    e.setZoneLivreur(ui->persComboZone->isEnabled() ? ui->persComboZone->currentData().toString() : QString());
+    e.setMotDePasse(mdp);
+    e.setQuestion(question);
+    e.setReponse(rep);
     return true;
 }
 
@@ -354,12 +495,16 @@ void Personnel::sauvegarder(bool creation){
         QMessageBox::warning(this,"Doublon",QString("%1 %2 existe déjà.").arg(E.getNom(),E.getPrenom()));
         return;
     }
+    if(E.mailExisteDeja()){
+        QMessageBox::warning(this,"Doublon","Cette adresse e-mail est déjà utilisée par un autre employé.");
+        return;
+    }
 
     const bool test = creation ? E.ajouter() : E.modifier();
 
     if(test){
-        ui->lineEditRecherche->clear();
-        ui->comboDepartement->setCurrentIndex(0);
+        ui->persLineEditRecherche->clear();
+        ui->persComboDepartement->setCurrentIndex(0);
         actualiser();                           // Refresh : Etmp.afficher() -> setModel
         selectionnerParId(E.getID());
         QMessageBox::information(this,"OK",creation?"Ajout effectué.":"Modification effectuée.");
@@ -371,9 +516,9 @@ void Personnel::sauvegarder(bool creation){
 
 void Personnel::ajouterEmploye(){
     // Un employé est sélectionné -> on prépare une fiche vierge ; sinon on ajoute.
-    if(m_editingId>=0 || (ui->lineEditNom->text().trimmed().isEmpty() && ui->lineEditPrenom->text().trimmed().isEmpty())){
+    if(m_editingId>=0 || (ui->persLineEditNom->text().trimmed().isEmpty() && ui->persLineEditPrenom->text().trimmed().isEmpty())){
         viderFormulaire();
-        ui->lineEditNom->setFocus();
+        ui->persLineEditNom->setFocus();
         return;
     }
     sauvegarder(true);
@@ -526,21 +671,3 @@ void Personnel::exporterAttestation(){
     if(box.clickedButton()==ouvrir) QDesktopServices::openUrl(QUrl::fromLocalFile(chemin));
 }
 
-void Personnel::appliquerAcces()
-{
-    for (int i = 0; i < ui->menuLateral->count(); ++i)
-        ui->menuLateral->item(i)->setHidden(!Session::canAccess(i));
-}
-
-void Personnel::menuClique(int row)
-{
-    if (row < 0 || row == 1) return;
-    ui->menuLateral->setCurrentRow(1);          // on reste visuellement sur « Personnel »
-    if (!Session::canAccess(row)) {             // sécurité : même si l'item était visible
-        QMessageBox::warning(this, "Accès refusé",
-                             "Vous n'avez pas accès à la section « " + Session::nomSection(row) + " ».");
-        return;
-    }
-    emit sectionDemandee(row);                  // main.cpp ouvre le module correspondant
-}
-void Personnel::deconnecter(){close();}
