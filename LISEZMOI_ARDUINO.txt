@@ -1,0 +1,8 @@
+WaterFlow - Gestion des commandes + Arduino
+
+1) Arduino IDE : ouvrir arduino_sketch/waterflow_arduino/waterflow_arduino.ino, choisir la carte/port, Téléverser.
+   Montage : LED verte broche 13 (LED integree), LED rouge broche 12 + resistance 220 ohms, buzzer broche 8 (optionnel).
+2) Fermer le moniteur serie de l'Arduino IDE.
+3) Qt Creator : ouvrir Waterflow_clean.pro (Qt 6, modules sql + serialport), Configurer, puis Run.
+   La source ODBC "Source_Projet2A" (user wf) doit exister comme avant.
+4) Protocole : A=commande OK (LED verte), S=stock bas (rouge fixe), R=retard (rouge clignotante), E=erreur (bip), N=normal.
