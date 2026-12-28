@@ -8,12 +8,14 @@ CONFIG += c++17
 # Ordre des dépendances : Personnel (livreurs) et Commandes -> Livraisons
 #
 # Architecture MVC :
-#   Modèle  : commande, employe, livraison, historiquelivraison (accès Oracle)
+#   Modèle  : commande, livraison, historiquelivraison (accès Oracle)
 #             itineraire (logique métier pure : optimisation des tournées, ETA)
-#   Vue     : mainwindow.ui (fichier .ui unique), cartetournee, barchart, style.h
-#   Contrôleur : mainwindow, personnel, livraisons (slots)
+#   Vue     : mainwindow.ui (fichier .ui unique), cartetournee, style.h
+#   Contrôleur : mainwindow, livraisons (slots)
 #   Badge RFID : arduinorfid (port série QSerialPort), badgerfid (modèle Oracle), pagebadgerfid (onglet)
-#   Connexion  : session (droits par département + code e-mail), mailer (SMTP), logindialog, recuperationdialog
+#   Employé : employe.h/.cpp, UNE seule classe pour tout le département (CRUD, connexion, session,
+#             mot de passe oublié, e-mails SMTP, page Personnel). smtp_config.h : mot de passe
+#             d'envoi des e-mails, fichier local jamais publié (.gitignore)
 SOURCES += \
     main.cpp \
     mainwindow.cpp \
@@ -21,8 +23,6 @@ SOURCES += \
     theme.cpp \
     commande.cpp \
     employe.cpp \
-    personnel.cpp \
-    barchart.cpp \
     animationlivraison.cpp \
     itineraire.cpp \
     historiquelivraison.cpp \
@@ -30,8 +30,6 @@ SOURCES += \
     cartetournee.cpp \
     livraisons.cpp \
     pastillestatut.cpp \
-    session.cpp \
-    mailer.cpp \
     arduinorfid.cpp \
     badgerfid.cpp \
     pagebadgerfid.cpp
@@ -41,8 +39,6 @@ HEADERS += \
     connection.h \
     commande.h \
     employe.h \
-    personnel.h \
-    barchart.h \
     animationlivraison.h \
     itineraire.h \
     historiquelivraison.h \
@@ -50,13 +46,8 @@ HEADERS += \
     cartetournee.h \
     livraisons.h \
     pastillestatut.h \
-    session.h \
     theme.h \
     style.h \
-    logindialog.h \
-    recuperationdialog.h \
-    bandeaudialogue.h \
-    mailer.h \
     smtp_config.h \
     arduinorfid.h \
     badgerfid.h \

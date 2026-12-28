@@ -20,13 +20,13 @@ QLabel#persLabelTitre,
 QLabel#livLabelTitre,
 QLabel#cmdLabelTitre { color:@TITRE; font-size:20pt; font-weight:800; }
 /* Module Personnel : densité d'origine (9 pt) pour conserver la mise en page de ses tableaux */
-Personnel QLineEdit,
-Personnel QComboBox,
-Personnel QDateEdit,
-Personnel QTableView,
-Personnel QTableWidget,
-Personnel QPushButton,
-Personnel QHeaderView::section { font-size:9pt; }
+QWidget#pagePersonnel QLineEdit,
+QWidget#pagePersonnel QComboBox,
+QWidget#pagePersonnel QDateEdit,
+QWidget#pagePersonnel QTableView,
+QWidget#pagePersonnel QTableWidget,
+QWidget#pagePersonnel QPushButton,
+QWidget#pagePersonnel QHeaderView::section { font-size:9pt; }
 QLabel#livLabelSousTitre { color:@DOUX; font-size:10pt; }
 QLabel#livLabelHorloge { color:@TITRE; font-weight:600; background:@ALT; border-radius:6px; padding:6px 12px; }
 QFrame#livHeroLivraison QLabel#persLabelTitre,

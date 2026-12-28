@@ -5,6 +5,7 @@ build-*/
 .qtcreator/
 _sauvegarde_avant_correction/
 _sauvegarde_avant_simplification/
+_sauvegarde_avant_regroupement/
 waterflow.ini
 *.dmp
 smtp_config.h
@@ -19,3 +20,4 @@ build-*/
 waterflow.ini
 waterflow_pour_dhia.sql
 dhia_sauvegarde.sql
+_sauvegarde*/

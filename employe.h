@@ -5,11 +5,21 @@
 #include <QDate>
 #include <QSqlQuery>
 #include <QSqlQueryModel>
+#include <QModelIndex>
+#include <QRectF>
+
+class QWidget;
+class QPainter;
+class FiltreEmployes;
+namespace Ui { class MainWindow; }
 
 
-// Classe purement C++ (Modèle) : toutes les requêtes SQL de l'entité EMPLOYE sont ici.
-// Intègre le module Personnel de Dhia : compte de connexion (mot de passe + question de sécurité,
-// hachés en SHA-256) et la zone de travail du livreur (attribution automatique des livraisons).
+// Classe unique du département EMPLOYÉ. Elle regroupe :
+//   - les données d'un employé et leur CRUD (table EMPLOYE)
+//   - le compte de connexion et la récupération du mot de passe (hachés en SHA-256)
+//   - la session : connexion en 2 étapes, droits d'accès par département
+//   - l'envoi d'e-mails (SMTP)
+//   - la page « Personnel » du mainwindow.ui et les fenêtres de connexion
 class Employe
 {
     int id = 0;
@@ -83,6 +93,86 @@ public:
     static EtatCompte questionDe(const QString &mail, QString &question);
     static bool reponseCorrecte(const QString &mail, const QString &reponse);
     static bool changerMotDePasse(const QString &mail, const QString &nouveau, QString *erreur = nullptr);
+
+    // ---- E-mails (SMTP, SSL direct) : configuration dans smtp_config.h ----
+    // true si le serveur a accepté le message ; sinon *erreur contient la raison.
+    static bool envoyerMail(const QString &destinataire, const QString &sujet,
+                            const QString &corps, QString *erreur = nullptr);
+
+    // ---- Session de l'utilisateur connecté + droits d'accès par département ----
+    // 1. verifierIdentifiants() : e-mail + mot de passe
+    // 2. envoyerCode() puis verifierCode() : code à 6 chiffres reçu par e-mail
+    // Le compte « admin » (intégré, hors base) voit tout et n'a pas de code.
+    static bool seConnecter();                              // ouvre la fenêtre de connexion ; true si connecté
+
+    // Sections de l'application (une par département)
+    enum Section { Aucune = 0, SecPersonnel = 1, SecEquipements = 2, SecProduction = 3,
+                   SecCommandes = 4, SecLivraisons = 5 };
+
+    enum class Resultat { Refuse, SansAcces, Ok };
+    enum class ResultatCode { Valide, Incorrect, Expire, TropDEssais };
+
+    static Resultat verifierIdentifiants(const QString &email, const QString &password);
+    static bool codeRequis();                               // false pour le compte admin intégré
+    static QString emailCode();                             // adresse qui reçoit le code
+    static bool envoyerCode(QString *erreur = nullptr);     // génère un code et l'envoie par e-mail
+    static ResultatCode verifierCode(const QString &code);  // ouvre la session si le code est bon
+    static int essaisRestants();
+    static void ouvrirSession();                            // ouvre directement la session (admin intégré)
+    static void logout();
+
+    static bool isLoggedIn();
+    static bool isAdmin();
+    static QString nomConnecte();                    // nom affiché
+    static QString emailConnecte();
+    static QString departementConnecte();                    // département de l'employé connecté
+
+    // Compatibilité avec le reste de l'application (historique, bordereaux) :
+    static QString utilisateur();                           // nom affiché, « système » hors session
+
+    // true si l'utilisateur connecté a le droit d'ouvrir cette section.
+    static bool canAccess(int section);
+
+    // Libellé d'une section (ex. SecPersonnel -> "Personnel").
+    static QString nomSection(int section);
+
+    // Section ouverte par un département (Aucune si aucun). Ex. "Production & stocks" -> SecProduction.
+    static int sectionPourDepartement(const QString &departement);
+
+    // ---- Page « Personnel » ----
+    // Relie la page aux widgets du mainwindow.ui (appelée par MainWindow après setupUi).
+    void initialiser(Ui::MainWindow *ui);
+
+private:
+    void ajouterEmploye();
+    void enregistrerEmploye();
+    void supprimerEmploye();
+    void selectionEmploye(const QModelIndex &index);
+    void rechercher();
+    void exporterAttestation();
+
+    void actualiser();                 // recharge le modèle (afficher()) et rafraîchit la vue
+    void configurerTable();
+    void appliquerFiltres();
+    void sauvegarder(bool creation);   // creation = true -> ajouter(), sinon modifier()
+    void rafraichirPlanning();
+    void rafraichirGraphique();
+    void rafraichirIndicateurs();     // cartes KPI de l'en-tête
+    void remplirFormulaire(int row);
+    void viderFormulaire();
+    bool lireFormulaire(Employe &e);   // contrôle de saisie + remplissage de l'objet
+    int idSelectionne() const;
+    bool employeSelectionne(Employe &e) const;
+    void selectionnerParId(int id);
+    void dessinerAttestation(QPainter &p, const QRectF &zone, int dpi,
+                             const Employe &e, const QString &reference) const;
+
+    QWidget *page = nullptr;           // page « Personnel » (appartient à MainWindow)
+    QSqlQueryModel *m_model = nullptr; // modèle SQL (source)
+    FiltreEmployes *m_filtre = nullptr;// recherche / filtre département / tri
+    QString m_questionOrigine;         // question de l'employé chargé (vide = pas encore de compte)
+    int m_editingId = -1;              // id de l'employé en cours de modification (-1 = nouveau)
+    Ui::MainWindow *ui = nullptr;      // non possédé (appartient à MainWindow)
 };
 
 #endif // EMPLOYE_H

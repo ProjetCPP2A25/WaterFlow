@@ -1,6 +1,10 @@
-QT += core sql network
-QT -= gui
+# employe.cpp contient aussi la page Personnel : le test se compile donc avec les modules graphiques
+QT += core gui widgets sql printsupport charts network serialport
 CONFIG += c++17 console
 CONFIG -= app_bundle
-SOURCES += test_integration.cpp ../connection.cpp ../commande.cpp ../employe.cpp ../livraison.cpp ../itineraire.cpp ../historiquelivraison.cpp ../session.cpp ../mailer.cpp
-HEADERS += ../connection.h ../commande.h ../employe.h ../livraison.h ../itineraire.h ../historiquelivraison.h ../session.h ../mailer.h ../smtp_config.h
+INCLUDEPATH += ..
+SOURCES += test_integration.cpp $$files(../*.cpp)
+SOURCES -= ../main.cpp ../commandes.cpp
+HEADERS += $$files(../*.h)
+HEADERS -= ../commandes.h
+FORMS += ../mainwindow.ui

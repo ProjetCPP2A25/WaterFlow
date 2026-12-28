@@ -3,7 +3,7 @@
 #include "ui_mainwindow.h"
 #include "historiquelivraison.h"
 #include "cartetournee.h"
-#include "session.h"
+#include "employe.h"
 #include "animationlivraison.h"
 #include "theme.h"
 #include "pastillestatut.h"
@@ -85,7 +85,7 @@ static QString enteteHtml(const QString &titre)
            "<span style='color:#00B4D8;font-size:9pt'>Smart Water Factory — Logistique de livraison</span></td>"
            "<td align='right' style='color:#5B6B7B;font-size:9pt'>Édité le "
            + QDateTime::currentDateTime().toString("dd/MM/yyyy à HH:mm") + "<br>par "
-           + Session::utilisateur().toHtmlEscaped() + "</td></tr></table>"
+           + Employe::utilisateur().toHtmlEscaped() + "</td></tr></table>"
            "<hr style='border:0;border-top:2px solid #0A4D8C'>"
            "<h2 style='color:#0A4D8C;margin:8px 0'>" + titre + "</h2>";
 }

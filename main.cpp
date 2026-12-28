@@ -1,7 +1,5 @@
 #include "mainwindow.h"
-#include "logindialog.h"
 #include "connection.h"
-#include "session.h"
 #include "theme.h"
 #include "employe.h"
 #include <QApplication>
@@ -34,9 +32,8 @@ int main(int argc, char *argv[])
 
     // 4. Boucle de session : connexion -> fenêtre principale -> (déconnexion -> connexion ...)
     for (;;) {
-        Session::logout();
-        LoginDialog login;
-        if (login.exec() != QDialog::Accepted)
+        Employe::logout();
+        if (!Employe::seConnecter())
             return 0;                                   // fenêtre de connexion fermée : on quitte
 
         int code = 0;
@@ -47,6 +44,6 @@ int main(int argc, char *argv[])
         }                                               // fenêtre détruite ici
         if (code != MainWindow::CODE_DECONNEXION)
             return code;                                // fermeture normale de l'application
-        Session::fermer();
+        Employe::logout();
     }
 }

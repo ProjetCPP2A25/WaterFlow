@@ -8,12 +8,12 @@ même design (thème jour / sombre, bandeau animé, cartes KPI).
 
 | Fonction | Où |
 |---|---|
-| Connexion par **e-mail + mot de passe** (table EMPLOYE, SHA-256) | `session.cpp`, `Employe::authentifier` |
-| **Code à 6 chiffres envoyé par e-mail** (10 min, 3 essais, « Renvoyer le code ») | `session.cpp`, `mailer.cpp`, `VerificationDialog` (`logindialog.h`) |
-| **Mot de passe oublié** par question de sécurité (+ e-mail d'alerte si mauvaise réponse) | `recuperationdialog.h`, `Employe::questionDe / reponseCorrecte / changerMotDePasse` |
-| **Menu selon le département** de l'employé | `Session::canAccess`, `MainWindow::appliquerAcces` |
-| Fiche employé : mot de passe, question et réponse de sécurité, e-mail obligatoire et unique | `personnel.cpp`, `employe.cpp` |
-| Compte intégré `admin` / `admin123` (accès complet, sans code) | `session.cpp` |
+| Connexion par **e-mail + mot de passe** (table EMPLOYE, SHA-256) | `Employe::verifierIdentifiants`, `Employe::authentifier` |
+| **Code à 6 chiffres envoyé par e-mail** (10 min, 3 essais, « Renvoyer le code ») | `Employe::envoyerCode / verifierCode`, `Employe::envoyerMail` |
+| **Mot de passe oublié** par question de sécurité (+ e-mail d'alerte si mauvaise réponse) | `Employe::questionDe / reponseCorrecte / changerMotDePasse` |
+| **Menu selon le département** de l'employé | `Employe::canAccess`, `MainWindow::appliquerAcces` |
+| Fiche employé : mot de passe, question et réponse de sécurité, e-mail obligatoire et unique | `employe.cpp` |
+| Compte intégré `admin` / `admin123` (accès complet, sans code) | `employe.cpp` |
 
 ## Ce qui a changé par rapport à son interface
 
@@ -25,8 +25,9 @@ même design (thème jour / sombre, bandeau animé, cartes KPI).
 - Nouveau champ **« Zone de travail (livreur) »** (actif seulement pour le poste Livreur) :
   il alimente `EMPLOYE.ZONE_LIVREUR`, utilisé par l'attribution automatique des livraisons.
 - Écrans **connexion / code / mot de passe oublié** au design WaterFlow (dégradé bleu, thème sombre).
-- `auth.h/.cpp` de Dhia fusionné dans `session.h/.cpp` (une seule classe `Session`, qui garde
-  `Session::utilisateur()` pour l'historique des livraisons et les bordereaux).
+- Une seule classe pour le département : `Employe` (`employe.h/.cpp`) regroupe le CRUD, la connexion,
+  la session, l'envoi d'e-mails et la page Personnel. `Employe::utilisateur()` sert à l'historique
+  des livraisons et aux bordereaux. Seul `smtp_config.h` reste à part (mot de passe, non publié).
 
 ## Accès par département
 

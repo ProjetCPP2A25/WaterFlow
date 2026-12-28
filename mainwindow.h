@@ -10,13 +10,13 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QTableWidget>
+#include "employe.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
 
 class Livraisons;
-class Personnel;
 
 class MainWindow : public QMainWindow
 {
@@ -47,7 +47,7 @@ private:
     bool triDate = false;
 
     Livraisons *pageLivraisons = nullptr;
-    Personnel *pagePersonnel = nullptr;
+    Employe gestionEmploye;                         // département Employé (page « Personnel »)
     QPushButton *btnTheme = nullptr;
 
     // Raccourcis vers les widgets de la page Commandes du mainwindow.ui (préfixe « cmd »)

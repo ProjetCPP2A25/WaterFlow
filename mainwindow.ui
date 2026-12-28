@@ -2399,7 +2399,7 @@
         </item>
        </layout>
       </widget>
-      <widget class="Personnel" name="pagePersonnel">
+      <widget class="QWidget" name="pagePersonnel">
        <layout class="QVBoxLayout" name="persLayoutContenu" stretch="0,0,0,0,3,2">
         <property name="spacing">
          <number>10</number>
@@ -3287,12 +3287,6 @@
    <class>Livraisons</class>
    <extends>QWidget</extends>
    <header>livraisons.h</header>
-   <container>1</container>
-  </customwidget>
-  <customwidget>
-   <class>Personnel</class>
-   <extends>QWidget</extends>
-   <header>personnel.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

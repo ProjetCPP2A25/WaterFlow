@@ -1,5 +1,5 @@
 #include "historiquelivraison.h"
-#include "session.h"
+#include "employe.h"
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QVariant>
@@ -60,7 +60,7 @@ bool HistoriqueLivraison::enregistrer(int idLivraison, const QString &action, co
               "ANCIEN_STATUT, NOUVEAU_STATUT, DETAILS) "
               "VALUES (SEQ_HISTORIQUE_LIVRAISON.NEXTVAL, :id, :u, :a, :ancien, :nouveau, :d)");
     q.bindValue(":id", idLivraison);
-    q.bindValue(":u", Session::utilisateur());
+    q.bindValue(":u", Employe::utilisateur());
     q.bindValue(":a", action);
     q.bindValue(":ancien", ancienStatut.isEmpty() ? QVariant() : QVariant(ancienStatut));
     q.bindValue(":nouveau", nouveauStatut.isEmpty() ? QVariant() : QVariant(nouveauStatut));

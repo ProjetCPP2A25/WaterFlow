@@ -3,8 +3,6 @@
 #include "connection.h"
 #include "commande.h"
 #include "livraisons.h"
-#include "personnel.h"
-#include "session.h"
 #include "animationlivraison.h"
 #include "theme.h"
 #include "employe.h"
@@ -47,10 +45,9 @@ MainWindow::MainWindow(QWidget *parent)
     // Page Commandes : widgets décrits dans mainwindow.ui (préfixe « cmd »)
     configurerPageCommandes();
 
-    // Pages Personnel et Livraisons : widgets promus du mainwindow.ui (préfixes « pers » / « liv »).
+    // Pages Personnel et Livraisons : widgets du mainwindow.ui (préfixes « pers » / « liv »).
     // Leurs contrôleurs sont reliés aux widgets une fois setupUi() terminé.
-    pagePersonnel = ui->pagePersonnel;
-    pagePersonnel->initialiser(ui);
+    gestionEmploye.initialiser(ui);          // classe Employe : page « Personnel »
     pageLivraisons = ui->pageLivraisons;     // dépend de Personnel (livreurs) et Commandes
     pageLivraisons->initialiser(ui);
 
@@ -64,9 +61,9 @@ MainWindow::MainWindow(QWidget *parent)
         ui->listWidget->item(i)->setIcon(style()->standardIcon(icones[i]));
         ui->listWidget->item(i)->setSizeHint(QSize(0, 46));
     }
-    ui->appUtilisateur->setText("Connecté : " + Session::utilisateur()
-                                + (Session::isAdmin() ? "\nAccès complet (toutes les sections)"
-                                                      : "\nDépartement : " + Session::departement()));
+    ui->appUtilisateur->setText("Connecté : " + Employe::utilisateur()
+                                + (Employe::isAdmin() ? "\nAccès complet (toutes les sections)"
+                                                      : "\nDépartement : " + Employe::departementConnecte()));
     appliquerAcces();
 
     // Fond animé de la barre latérale + interrupteur (préférence mémorisée)
@@ -105,8 +102,8 @@ MainWindow::MainWindow(QWidget *parent)
     } else {
         // Département sans page dans cette application (ex. Équipements, Production & stocks :
         // modules pas encore intégrés) : aucune page de données n'est affichée.
-        auto *vide = new QLabel("<h2>Bienvenue " + Session::utilisateur().toHtmlEscaped() + "</h2>"
-                                "<p>La section « " + Session::departement().toHtmlEscaped()
+        auto *vide = new QLabel("<h2>Bienvenue " + Employe::utilisateur().toHtmlEscaped() + "</h2>"
+                                "<p>La section « " + Employe::departementConnecte().toHtmlEscaped()
                                 + " » n'est pas encore disponible dans cette version de WaterFlow.</p>");
         vide->setAlignment(Qt::AlignCenter);
         vide->setWordWrap(true);
@@ -131,7 +128,7 @@ void MainWindow::basculerTheme()
 void MainWindow::deconnecter()
 {
     QMessageBox box(QMessageBox::Question, "Déconnexion",
-                    QString("Fermer la session de %1 ?").arg(Session::utilisateur()),
+                    QString("Fermer la session de %1 ?").arg(Employe::utilisateur()),
                     QMessageBox::NoButton, this);
     QPushButton *oui = box.addButton("Se déconnecter", QMessageBox::AcceptRole);
     box.setDefaultButton(box.addButton("Annuler", QMessageBox::RejectRole));
@@ -148,18 +145,18 @@ void MainWindow::deconnecter()
 int MainWindow::sectionDePage(int page)
 {
     switch (page) {
-    case PageCommandes:  return Session::SecCommandes;
-    case PageLivraisons: return Session::SecLivraisons;
-    case PagePersonnel:  return Session::SecPersonnel;
-    default:             return Session::Aucune;      // tableau de bord
+    case PageCommandes:  return Employe::SecCommandes;
+    case PageLivraisons: return Employe::SecLivraisons;
+    case PagePersonnel:  return Employe::SecPersonnel;
+    default:             return Employe::Aucune;      // tableau de bord
     }
 }
 
 bool MainWindow::pageAutorisee(int page) const
 {
-    if (Session::isAdmin()) return true;
+    if (Employe::isAdmin()) return true;
     const int section = sectionDePage(page);
-    return section != Session::Aucune && Session::canAccess(section);
+    return section != Employe::Aucune && Employe::canAccess(section);
 }
 
 int MainWindow::premierePageAutorisee() const
