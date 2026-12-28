@@ -15,10 +15,10 @@
 | Traçabilité (exigence non fonctionnelle) | Onglet *Traçabilité* : date, auteur, action, ancien/nouveau statut de chaque modification |
 | Intégration des modules | Livreurs = employés actifs au poste « Livreur » (Personnel). Commandes = commandes à livrer (Commandes). Le statut et le transporteur de la commande suivent automatiquement la livraison |
 
-## Architecture (MVC)
-- **Modèle** : `livraison.cpp` (SQL du module), `historiquelivraison.cpp` (traçabilité), `itineraire.cpp` (algorithmes, sans SQL ni interface).
-- **Vue** : `mainwindow.ui` (fichier `.ui` **unique** : tableau de bord + Commandes + Livraisons + Personnel ; widgets du module préfixés `liv`), `cartetournee.cpp` (schéma de la tournée), `style.h` (charte graphique du cahier).
-- **Contrôleur** : `livraisons.cpp` (slots, aucune requête SQL).
+## Architecture : une seule classe pour le département
+- **Classe `Livraison`** (`livraison.h` / `livraison.cpp`) : CRUD et SQL, traçabilité, itinéraires et ETA, badge RFID, Arduino, dessins et page Livraisons. Le `.cpp` est découpé en 8 sections numérotées.
+- **Interface** : `mainwindow.ui` (fichier `.ui` **unique** : tableau de bord + Commandes + Livraisons + Personnel ; widgets du module préfixés `liv`), `style.h` (charte graphique du cahier).
+- **Liaison** : `MainWindow` contient l'objet `gestionLivraison` et appelle `gestionLivraison.initialiser(ui)`.
 
 ## Préparer la démonstration
 1. Lancer l'application une fois : elle crée automatiquement `HISTORIQUE_LIVRAISON`, la colonne `ORDRE_TOURNEE` et les index (voir `sql/04_livraison_avance.sql`).

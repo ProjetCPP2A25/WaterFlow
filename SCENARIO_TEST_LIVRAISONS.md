@@ -128,7 +128,7 @@ Cocher ✅ quand le résultat attendu est obtenu.
 
 ## Questions probables du jury (réponses courtes)
 
-- **Où est le SQL ?** Uniquement dans le modèle : `livraison.cpp` et `historiquelivraison.cpp`. `livraisons.cpp` (contrôleur) n'en contient aucun. `itineraire.cpp` est de la logique pure, testable sans base.
+- **Où est le SQL ?** Dans la classe `Livraison` (`livraison.cpp`), sections 1 (CRUD), 2 (traçabilité) et 4 (badge RFID). La section 3 (itinéraires et ETA) est de la logique pure, testable sans base, et la section 8 (page) n'en contient aucun.
 - **Pourquoi une transaction ?** Créer ou modifier une livraison touche LIVRAISON + REGROUPE + COMMANDE + HISTORIQUE : soit tout réussit, soit rien (`rollback`).
 - **Requêtes préparées ?** Oui partout (`prepare` / `bindValue`), donc pas d'injection SQL.
 - **Comment les tables ont-elles été créées ?** Au premier lancement, l'application crée `HISTORIQUE_LIVRAISON`, la colonne `ORDRE_TOURNEE` et des index (`sql/04_livraison_avance.sql`).

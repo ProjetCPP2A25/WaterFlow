@@ -86,10 +86,7 @@ Rien à faire : la colonne `CARTE_RFID` et la table `POINTAGE_RFID` sont créée
 
 | Fichier | Rôle |
 |---|---|
-| `arduinorfid.h/.cpp` | Liaison série `QSerialPort` (détection du port, lecture `UID:`, envoi de la réponse) |
-| `badgerfid.h/.cpp` | Modèle Oracle : schéma, identification du livreur, disponibilité, association, listes |
-| `pagebadgerfid.h/.cpp` | Onglet « Badge RFID » (vue + contrôleur, aucune requête SQL) |
-| `livraisons.h/.cpp` | Ajout de l'onglet + notification quand un livreur badge depuis un autre onglet |
+| `livraison.h/.cpp` | Classe `Livraison` : badge du livreur (section 4), liaison série `QSerialPort` avec l'Arduino (section 5), onglet « Badge RFID » (section 7), notification quand un livreur badge depuis un autre onglet |
 | `Waterflow_clean.pro` | `QT += serialport` + nouveaux fichiers |
 | `sql/08_badge_rfid.sql` | Script manuel + cartes de démonstration |
 | `arduino/badge_livreur_rfid/` | Programme Arduino (RFID + barrière servo) |

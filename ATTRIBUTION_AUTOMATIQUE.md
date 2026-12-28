@@ -34,8 +34,8 @@ livraison active), donc une réaffectation manuelle en modification ne peut pas 
 | Fichier | Changement |
 |---|---|
 | `livraison.h` / `livraison.cpp` | `Livraison::attribuerLivreur()` (la requête), `minutesTravailJour()`, `affecterLivreur()`, constante `MAX_MINUTES_TRAVAIL_JOUR = 360`, contrôle des 6 h dans `enregistrer()` |
-| `livraisons.h` / `livraisons.cpp` | `ajouter()` attribue le livreur avant l'enregistrement et explique le choix ; `proposerLivreur()` affiche le livreur retenu pendant la saisie ; liste des livreurs grisée en création |
-| `historiquelivraison.cpp` | `preparerSchema()` ajoute la colonne `EMPLOYE.ZONE_LIVREUR` et l'index `IDX_LIVRAISON_STATUT_EMPLOYE` s'ils manquent |
+| `livraison.cpp` (page, section 8) | `ajouterLivraison()` attribue le livreur avant l'enregistrement et explique le choix ; `proposerLivreur()` affiche le livreur retenu pendant la saisie |
+| `livraison.cpp` (traçabilité, section 2) | `verifierSchema()` vérifie que la colonne `EMPLOYE.ZONE_LIVREUR` existe (elle est créée par le script SQL) |
 | `sql/06_attribution_auto.sql` | **nouveau** : colonne + zones des livreurs de test + requête de vérification |
 | `tests/test_integration.cpp` | section « 4 bis » : 7 vérifications (zone, charge, chevauchement, 6 h) |
 | `README_LIVRAISONS.md` | ligne « Attribution automatique » + étape de démo |

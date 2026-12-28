@@ -160,19 +160,19 @@ Données que tu vas saisir pendant la démo (à garder sous les yeux) :
 
 | Ce qu'elle demande | Fichier : fonction |
 |---|---|
-| Architecture MVC | Modèle : `livraison.cpp`, `historiquelivraison.cpp`, `itineraire.cpp` · Vue : `mainwindow.ui` (un seul `.ui` pour tout le dashboard, page Livraisons = widget promu), `cartetournee.cpp` · Contrôleur : `livraisons.cpp` (aucune requête SQL) |
-| Contrôle de saisie | [livraison.cpp:64](livraison.cpp:64) `Livraison::verifier` (QRegularExpression de l'immatriculation) |
-| Transaction | [livraison.cpp:122](livraison.cpp:122) `Livraison::enregistrer` (`transaction` / `commit` / `rollback`) |
-| Créneau du livreur déjà pris | [livraison.cpp:95](livraison.cpp:95) `Livraison::livreurOccupe` |
-| Synchronisation avec la commande | [livraison.cpp:55](livraison.cpp:55) `statutCommandePour` · verrou dans [commande.cpp:54](commande.cpp:54) `Commande::modifier` |
-| Tri / recherche / filtres | [livraison.cpp:334](livraison.cpp:334) `Livraison::rechercher` (requête préparée) |
-| Statistiques | [livraison.cpp:379](livraison.cpp:379) `Livraison::statistiques` · graphiques [livraisons.cpp:626](livraisons.cpp:626) |
-| PDF | [livraisons.cpp:928](livraisons.cpp:928) `exporterBordereau` · [livraisons.cpp:969](livraisons.cpp:969) `exporterListe` |
-| Optimisation des itinéraires | [itineraire.cpp:102](itineraire.cpp:102) `Itineraire::optimiser` (permutations exactes / plus proche voisin + 2-opt) |
-| ETA dynamique | [itineraire.cpp:175](itineraire.cpp:175) `Itineraire::calculerEta` · recalcul chaque minute [livraisons.cpp:897](livraisons.cpp:897) `tic` |
-| Alerte client | [livraisons.cpp:843](livraisons.cpp:843) `alerterClients` |
-| Traçabilité | [historiquelivraison.cpp:70](historiquelivraison.cpp:70) `HistoriqueLivraison::enregistrer` |
-| Livreurs de Personnel / commandes de Commandes | [livraison.cpp:500](livraison.cpp:500) `listeLivreurs` · [livraison.cpp:516](livraison.cpp:516) `listeCommandes` |
+| Une classe par département | Classe `Livraison` (`livraison.h` / `livraison.cpp`) : tout le département Livraisons, en 8 sections numérotées (CRUD, traçabilité, itinéraires et ETA, badge RFID, Arduino, dessins, onglet Badge RFID, page) · Interface : `mainwindow.ui` (un seul `.ui` pour tout le dashboard) |
+| Contrôle de saisie | [livraison.cpp:148](livraison.cpp:148) `Livraison::verifier` (QRegularExpression de l'immatriculation) |
+| Transaction | [livraison.cpp:206](livraison.cpp:206) `Livraison::enregistrer` (`transaction` / `commit` / `rollback`) |
+| Créneau du livreur déjà pris | [livraison.cpp:179](livraison.cpp:179) `Livraison::livreurOccupe` |
+| Synchronisation avec la commande | [livraison.cpp:139](livraison.cpp:139) `statutCommandePour` · verrou dans [commande.cpp:54](commande.cpp:54) `Commande::modifier` |
+| Tri / recherche / filtres | [livraison.cpp:408](livraison.cpp:408) `Livraison::rechercher` (requête préparée) |
+| Statistiques | [livraison.cpp:455](livraison.cpp:455) `Livraison::statistiques` · graphiques [livraison.cpp:3007](livraison.cpp:3007) `rafraichirStatistiques` |
+| PDF | [livraison.cpp:3312](livraison.cpp:3312) `exporterBordereau` · [livraison.cpp:3348](livraison.cpp:3348) `exporterListe` |
+| Optimisation des itinéraires | [livraison.cpp:904](livraison.cpp:904) `Livraison::optimiserItineraire` (permutations exactes / plus proche voisin + 2-opt) |
+| ETA dynamique | [livraison.cpp:977](livraison.cpp:977) `Livraison::calculerEta` · recalcul chaque minute [livraison.cpp:3281](livraison.cpp:3281) `tic` |
+| Alerte client | [livraison.cpp:3227](livraison.cpp:3227) `alerterClients` |
+| Traçabilité | [livraison.cpp:749](livraison.cpp:749) `Livraison::enregistrerHistorique` |
+| Livreurs de Personnel / commandes de Commandes | [livraison.cpp:574](livraison.cpp:574) `listeLivreurs` · [livraison.cpp:592](livraison.cpp:592) `listeCommandes` |
 
 ---
 
@@ -183,7 +183,7 @@ Données que tu vas saisir pendant la démo (à garder sous les yeux) :
 - **Que se passe-t-il si une étape échoue au milieu ?** `rollback()` : la base reste cohérente, rien n'est enregistré à moitié.
 - **Pourquoi un livreur en congé n'apparaît pas ?** Filtre `POSTE = 'Livreur' AND STATUT = 'Actif'` sur les données du module Personnel.
 - **L'optimisation est-elle vraiment optimale ?** Oui jusqu'à 8 arrêts (toutes les permutations, 8! = 40 320 essais). Au-delà, c'est une heuristique (plus proche voisin + 2-opt), qui donne de très bonnes solutions rapidement.
-- **D'où viennent les coordonnées ?** D'un référentiel des localités du Grand Tunis et des grandes villes desservies (`Geo::localiser`) : la localité est reconnue dans l'adresse, sinon la zone sert de repli.
+- **D'où viennent les coordonnées ?** D'un référentiel des localités du Grand Tunis et des grandes villes desservies (`Livraison::localiser`) : la localité est reconnue dans l'adresse, sinon la zone sert de repli.
 - **Comment est testée l'application ?** `tests/test_integration.pro` : 37 vérifications automatiques sur la vraie base (CRUD, règles métier, itinéraire, ETA, traçabilité), résultat « 0 échec ».
 - **Lien avec les ODD ?** ODD 11 (fiabilité de la livraison d'eau aux citoyens et entreprises) et ODD 9 (digitalisation de la logistique).
 

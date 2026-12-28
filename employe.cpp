@@ -6,8 +6,7 @@
 //   5. Page « Personnel » : tableau, fiche, planning, graphique, attestation PDF
 #include "employe.h"
 #include "ui_mainwindow.h"
-#include "itineraire.h"
-#include "animationlivraison.h"
+#include "livraison.h"        // zones de livraison, fond animé
 #include "smtp_config.h"      // identifiants de l'expéditeur : fichier local, jamais publié sur GitHub
 #include <QApplication>
 #include <QComboBox>
@@ -928,7 +927,7 @@ public:
         brandLayout->addWidget(decor);
         brandLayout->addStretch();
         brandLayout->addWidget(bottom);
-        new AnimationLivraison(brand, AnimationLivraison::Sombre);   // vagues et bulles animées
+        Livraison::animer(brand, Livraison::FondSombre);   // vagues et bulles animées
         root->addWidget(brand,4);
 
         auto *right = new QWidget;
@@ -1218,7 +1217,7 @@ void Employe::initialiser(Ui::MainWindow *u){
     ui->persBtnExporter->setIcon(QApplication::style()->standardIcon(QStyle::SP_DialogSaveButton));
 
     // En-tête et indicateurs au même design que la page Livraisons (bandeau animé + cartes KPI)
-    new AnimationLivraison(ui->persHero, AnimationLivraison::Bandeau);
+    Livraison::animer(ui->persHero, Livraison::FondBandeau);
     const QList<QFrame *> cartes = {ui->persKpiTotal, ui->persKpiActifs, ui->persKpiConge,
                                     ui->persKpiLivreurs, ui->persKpiComptes};
     for (QFrame *f : cartes) {
@@ -1267,7 +1266,7 @@ void Employe::initialiser(Ui::MainWindow *u){
 
     // Zone de travail : utilisée par l'attribution automatique des livraisons (postes « Livreur »)
     ui->persComboZone->addItem("— Aucune —", QString());
-    for (const QString &z : Geo::zones())
+    for (const QString &z : Livraison::zones())
         ui->persComboZone->addItem(z, z);
     QObject::connect(ui->persComboPoste, &QComboBox::currentTextChanged, page, [this](const QString &poste) {
         const bool livreur = poste.trimmed().compare("Livreur", Qt::CaseInsensitive) == 0;

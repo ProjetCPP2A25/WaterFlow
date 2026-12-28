@@ -1218,7 +1218,7 @@
         </item>
        </layout>
       </widget>
-      <widget class="Livraisons" name="pageLivraisons">
+      <widget class="QWidget" name="pageLivraisons">
        <layout class="QVBoxLayout" name="livLayoutPage">
         <property name="spacing">
          <number>0</number>
@@ -3282,14 +3282,6 @@
   </widget>
   <widget class="QStatusBar" name="statusbar" />
  </widget>
- <customwidgets>
-  <customwidget>
-   <class>Livraisons</class>
-   <extends>QWidget</extends>
-   <header>livraisons.h</header>
-   <container>1</container>
-  </customwidget>
- </customwidgets>
  <resources />
  <connections />
 </ui>

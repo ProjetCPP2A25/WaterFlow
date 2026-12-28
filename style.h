@@ -99,12 +99,12 @@ QPushButton#persBtnAjouter:hover,
 QPushButton#livBtnAjouter:hover,
 QPushButton#cmdBtnAjouter:hover,
 QPushButton[variante="clair"]:hover { background:@CLAIR_SURVOL; }
-Livraisons QPushButton#persBtnAjouter,
-Livraisons QPushButton#livBtnAjouter,
-Livraisons QPushButton#cmdBtnAjouter { background:#00B4D8; color:white; border:none; }
-Livraisons QPushButton#persBtnAjouter:hover,
-Livraisons QPushButton#livBtnAjouter:hover,
-Livraisons QPushButton#cmdBtnAjouter:hover { background:#0A4D8C; }
+QWidget#pageLivraisons QPushButton#persBtnAjouter,
+QWidget#pageLivraisons QPushButton#livBtnAjouter,
+QWidget#pageLivraisons QPushButton#cmdBtnAjouter { background:#00B4D8; color:white; border:none; }
+QWidget#pageLivraisons QPushButton#persBtnAjouter:hover,
+QWidget#pageLivraisons QPushButton#livBtnAjouter:hover,
+QWidget#pageLivraisons QPushButton#cmdBtnAjouter:hover { background:#0A4D8C; }
 QPushButton#persBtnEnregistrer,
 QPushButton#livBtnModifier,
 QPushButton#cmdBtnModifier { background:#0A4D8C; }
@@ -153,8 +153,8 @@ QTableWidget { background:@SURFACE; color:@TEXTE; border:1px solid @BORD; border
     selection-background-color:@SELECTION; selection-color:@TITRE; gridline-color:@ALT; outline:none; }
 QTableView::item,
 QTableWidget::item { padding:0 4px; border:none; }
-Livraisons QTableView::item,
-Livraisons QTableWidget::item { padding:4px 8px; }
+QWidget#pageLivraisons QTableView::item,
+QWidget#pageLivraisons QTableWidget::item { padding:4px 8px; }
 QTableView::item:selected,
 QTableWidget::item:selected { color:@TITRE; }
 QHeaderView { background:transparent; }

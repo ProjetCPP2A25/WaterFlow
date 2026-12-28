@@ -2,8 +2,6 @@
 #include "ui_mainwindow.h"
 #include "connection.h"
 #include "commande.h"
-#include "livraisons.h"
-#include "animationlivraison.h"
 #include "theme.h"
 #include "employe.h"
 #include "livraison.h"
@@ -48,8 +46,7 @@ MainWindow::MainWindow(QWidget *parent)
     // Pages Personnel et Livraisons : widgets du mainwindow.ui (préfixes « pers » / « liv »).
     // Leurs contrôleurs sont reliés aux widgets une fois setupUi() terminé.
     gestionEmploye.initialiser(ui);          // classe Employe : page « Personnel »
-    pageLivraisons = ui->pageLivraisons;     // dépend de Personnel (livreurs) et Commandes
-    pageLivraisons->initialiser(ui);
+    gestionLivraison.initialiser(ui);        // classe Livraison : dépend de Personnel (livreurs) et Commandes
 
     // Page d'accueil : tableau de bord des trois modules
     configurerTableauDeBord();
@@ -67,12 +64,12 @@ MainWindow::MainWindow(QWidget *parent)
     appliquerAcces();
 
     // Fond animé de la barre latérale + interrupteur (préférence mémorisée)
-    new AnimationLivraison(ui->appSidebar, AnimationLivraison::Sombre);
+    Livraison::animer(ui->appSidebar, Livraison::FondSombre);
     auto *anim = new QCheckBox("Fond animé");
     anim->setObjectName("toggleAnimation");
-    anim->setChecked(AnimationLivraison::active());
+    anim->setChecked(Livraison::animationActive());
     anim->setCursor(Qt::PointingHandCursor);
-    connect(anim, &QCheckBox::toggled, this, [](bool on) { AnimationLivraison::setActive(on); });
+    connect(anim, &QCheckBox::toggled, this, [](bool on) { Livraison::activerAnimation(on); });
     ui->layoutSidebar->insertWidget(ui->layoutSidebar->indexOf(ui->appUtilisateur), anim);
 
     // Bouton mode jour / mode sombre (préférence mémorisée)
@@ -122,7 +119,7 @@ void MainWindow::basculerTheme()
 {
     Theme::appliquer(!Theme::sombre());
     btnTheme->setText(Theme::sombre() ? "☀  Mode jour" : "🌙  Mode sombre");
-    pageLivraisons->appliquerTheme();                 // graphiques, carte de tournée, fond animé
+    gestionLivraison.appliquerTheme();                 // graphiques, carte de tournée, fond animé
 }
 
 void MainWindow::deconnecter()
@@ -187,7 +184,7 @@ void MainWindow::changerPage(int row)
     switch (row) {
     case PageTableauBord: rafraichirTableauDeBord(); break;
     case PageCommandes:   chargerDonnees(); break;
-    case PageLivraisons:  pageLivraisons->rechargerListes(); break;
+    case PageLivraisons:  gestionLivraison.rechargerListes(); break;
     default: break;
     }
 }
@@ -244,8 +241,8 @@ void MainWindow::configurerPageCommandes()
 // ---------------------------------------------------------------- Tableau de bord (mainwindow.ui)
 void MainWindow::configurerTableauDeBord()
 {
-    new AnimationLivraison(ui->pageTableauBord, AnimationLivraison::Clair);   // fond : carte discrète
-    new AnimationLivraison(ui->dashHero, AnimationLivraison::Bandeau);        // en-tête : route + camions
+    Livraison::animer(ui->pageTableauBord, Livraison::FondClair);   // fond : carte discrète
+    Livraison::animer(ui->dashHero, Livraison::FondBandeau);        // en-tête : route + camions
 
     // Les cartes ont des propriétés dynamiques (role, accent) lues par la feuille de style :
     // Qt les a stylées à leur création, avant que setupUi() ne pose ces propriétés -> on réapplique.
@@ -321,7 +318,7 @@ void MainWindow::rafraichirTableauDeBord()
     ui->dashCmdAlertesValeur->setText(QString::number(grosses));
 
     // --- Livraisons
-    const StatsLivraison s = Livraison::statistiques();
+    const Livraison::StatsLivraison s = Livraison::statistiques();
     int actives = 0, retardees = 0;
     for (const auto &p : s.parStatut) {
         if (p.first == "Planifiée" || p.first == "En cours") actives += p.second;

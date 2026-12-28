@@ -11,12 +11,12 @@
 #include <QLabel>
 #include <QTableWidget>
 #include "employe.h"
+#include "livraison.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
 
-class Livraisons;
 
 class MainWindow : public QMainWindow
 {
@@ -46,7 +46,7 @@ private:
     QSqlQueryModel *model = nullptr;
     bool triDate = false;
 
-    Livraisons *pageLivraisons = nullptr;
+    Livraison gestionLivraison;                     // département Livraisons (page « Livraisons »)
     Employe gestionEmploye;                         // département Employé (page « Personnel »)
     QPushButton *btnTheme = nullptr;
 
