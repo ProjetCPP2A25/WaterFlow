@@ -1,0 +1,10 @@
+
+# Qt Creator generated files
+build/
+debug/
+release/
+Makefile
+Makefile.*
+.qmake.stash
+ui_*.h
+.qtcreator/*.pro.user*

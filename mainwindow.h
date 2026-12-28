@@ -1,6 +1,8 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include "arduino.h"
+
 #include <QMainWindow>
 #include <QSqlQueryModel>
 #include <QTableView>
@@ -10,6 +12,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QTableWidget>
+#include <QByteArray>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -23,7 +26,7 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    static constexpr int CODE_DECONNEXION = 1000;   // code de sortie de la boucle d'événements -> retour au login
+    static constexpr int CODE_DECONNEXION = 1000;
 
     MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
@@ -41,8 +44,12 @@ private slots:
     void deconnecter();
     void basculerTheme();
 
+    // Lecture du capteur infrarouge Arduino
+    void lireDonneesArduino();
+
 private:
     Ui::MainWindow *ui;
+
     QSqlQueryModel *model = nullptr;
     bool triDate = false;
 
@@ -50,7 +57,6 @@ private:
     Personnel *pagePersonnel = nullptr;
     QPushButton *btnTheme = nullptr;
 
-    // Raccourcis vers les widgets de la page Commandes du mainwindow.ui (préfixe « cmd »)
     QTableView *tableViewCommandes;
     QLineEdit *lineEdit_id;
     QLineEdit *lineEdit_client;
@@ -79,19 +85,35 @@ private:
     QLineEdit *lineEdit_recherche;
     QComboBox *comboBox_filtreStatut;
 
-    // Pages du mainwindow.ui : 0 Tableau de bord, 1 Commandes, 2 Livraisons, 3 Personnel
-    enum Page { PageTableauBord, PageCommandes, PageLivraisons, PagePersonnel };
+    // Arduino
+    Arduino arduino;
+    int nombreColisDetectes = 0;
+    QByteArray bufferArduino;
+    QLabel *labelColisDetectes = nullptr;
+
+    void envoyerSignalArduino(char signal);
+
+    enum Page {
+        PageTableauBord,
+        PageCommandes,
+        PageLivraisons,
+        PagePersonnel
+    };
+
     void configurerPageCommandes();
-    // Accès par département (Session) : pages visibles selon l'utilisateur connecté
+
     static int sectionDePage(int page);
     bool pageAutorisee(int page) const;
     int premierePageAutorisee() const;
     void appliquerAcces();
+
     void configurerTableauDeBord();
     void rafraichirTableauDeBord();
+
     void chargerDonnees();
     void calculerStatistiques();
     void detecterCommandesInhabituelles();
+
     bool lireFormulaire(class Commande &c, int id);
     QString valeur(int row, int col) const;
 };

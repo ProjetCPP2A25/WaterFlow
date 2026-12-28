@@ -1,4 +1,4 @@
-QT       += core gui sql printsupport charts network
+QT       += core gui sql printsupport charts network serialport
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -15,6 +15,7 @@ CONFIG += c++17
 #   Connexion  : session (droits par département + code e-mail), mailer (SMTP), logindialog, recuperationdialog
 SOURCES += \
     main.cpp \
+    arduino.cpp \
     mainwindow.cpp \
     connection.cpp \
     theme.cpp \
@@ -33,6 +34,7 @@ SOURCES += \
 
 HEADERS += \
     mainwindow.h \
+    arduino.h \
     connection.h \
     commande.h \
     employe.h \
