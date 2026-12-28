@@ -88,7 +88,7 @@ public:
     // Vérifie e-mail + mot de passe (employé non suspendu) et renvoie ses informations.
     static bool authentifier(const QString &mail, const QString &mdp,
                              QString *nomComplet = nullptr, QString *departement = nullptr,
-                             QString *mailEnBase = nullptr);
+                             QString *mailEnBase = nullptr, QString *poste = nullptr);
     enum class EtatCompte { Ok, MailInconnu, SansQuestion, ErreurBase };
     static EtatCompte questionDe(const QString &mail, QString &question);
     static bool reponseCorrecte(const QString &mail, const QString &reponse);
@@ -99,7 +99,7 @@ public:
     static bool envoyerMail(const QString &destinataire, const QString &sujet,
                             const QString &corps, QString *erreur = nullptr);
 
-    // ---- Session de l'utilisateur connecté + droits d'accès par département ----
+    // ---- Session de l'utilisateur connecté + droits d'accès par poste ----
     // 1. verifierIdentifiants() : e-mail + mot de passe
     // 2. envoyerCode() puis verifierCode() : code à 6 chiffres reçu par e-mail
     // Le compte « admin » (intégré, hors base) voit tout et n'a pas de code.
@@ -126,6 +126,7 @@ public:
     static QString nomConnecte();                    // nom affiché
     static QString emailConnecte();
     static QString departementConnecte();                    // département de l'employé connecté
+    static QString posteConnecte();                          // poste de l'employé connecté
 
     // Compatibilité avec le reste de l'application (historique, bordereaux) :
     static QString utilisateur();                           // nom affiché, « système » hors session
@@ -138,6 +139,10 @@ public:
 
     // Section ouverte par un département (Aucune si aucun). Ex. "Production & stocks" -> SecProduction.
     static int sectionPourDepartement(const QString &departement);
+
+    // Sections ouvertes à la connexion selon le POSTE (ex. Livreur -> Commandes, Livraisons).
+    // Poste sans règle : la section de son département. Liste vide = aucun accès.
+    static QList<int> sectionsAutorisees(const QString &poste, const QString &departement);
 
     // ---- Page « Personnel » ----
     // Relie la page aux widgets du mainwindow.ui (appelée par MainWindow après setupUi).

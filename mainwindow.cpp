@@ -60,7 +60,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
     ui->appUtilisateur->setText("Connecté : " + Employe::utilisateur()
                                 + (Employe::isAdmin() ? "\nAccès complet (toutes les sections)"
-                                                      : "\nDépartement : " + Employe::departementConnecte()));
+                                                      : "\nPoste : " + Employe::posteConnecte()));
     appliquerAcces();
 
     // Fond animé de la barre latérale + interrupteur (préférence mémorisée)
@@ -136,8 +136,9 @@ void MainWindow::deconnecter()
     QCoreApplication::exit(CODE_DECONNEXION);       // main() réaffiche l'écran de connexion
 }
 
-// ---------------------------------------------------------------- Accès par département (module Personnel)
-// Le compte « admin » voit tout ; un employé ne voit que la section de son département.
+// ---------------------------------------------------------------- Accès par poste (module Personnel)
+// Le compte « admin » voit tout ; un employé voit les sections ouvertes à son poste
+// (Employe::sectionsAutorisees).
 // Le tableau de bord (vue globale des trois modules) est réservé à l'administrateur.
 int MainWindow::sectionDePage(int page)
 {
@@ -176,7 +177,7 @@ void MainWindow::changerPage(int row)
     if (row < 0) return;
     if (!pageAutorisee(row)) {                      // sécurité : même si l'élément était visible
         QMessageBox::warning(this, "Accès refusé",
-                             "Votre département n'a pas accès à cette section.");
+                             "Votre poste n'a pas accès à cette section.");
         ui->listWidget->setCurrentRow(premierePageAutorisee());
         return;
     }

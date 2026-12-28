@@ -325,10 +325,11 @@ QString Employe::normaliserReponse(const QString &r)
 }
 
 bool Employe::authentifier(const QString &mail, const QString &mdp,
-                           QString *nomComplet, QString *departement, QString *mailEnBase)
+                           QString *nomComplet, QString *departement, QString *mailEnBase,
+                           QString *poste)
 {
     QSqlQuery query;
-    query.prepare("SELECT prenom || ' ' || nom, departement, mail FROM EMPLOYE "
+    query.prepare("SELECT prenom || ' ' || nom, departement, mail, poste FROM EMPLOYE "
                   "WHERE LOWER(TRIM(mail)) = LOWER(TRIM(:mail)) AND mot_de_passe = :mdp AND statut <> 'Suspendu'");
     query.bindValue(":mail", mail.trimmed());
     query.bindValue(":mdp", hash(mdp));
@@ -336,6 +337,7 @@ bool Employe::authentifier(const QString &mail, const QString &mdp,
         if (nomComplet)  *nomComplet  = query.value(0).toString();
         if (departement) *departement = query.value(1).toString();
         if (mailEnBase)  *mailEnBase  = query.value(2).toString();
+        if (poste)       *poste       = query.value(3).toString();
         return true;
     }
     return false;
@@ -488,8 +490,9 @@ struct Compte {
     QString destCode;       // adresse qui reçoit le code de vérification (vide = pas de code)
     QString nom;            // nom affiché
     QString departement;    // département de l'employé
+    QString poste;          // poste de l'employé : fixe les sections ouvertes
     bool admin = false;     // true = accès à toutes les sections
-    int section = 0;        // section autorisée (ignoré si admin)
+    QList<int> sections;    // sections autorisées (ignoré si admin)
 };
 
 // Compte administrateur intégré (n'existe pas dans la base) : sert à créer les premiers employés.
@@ -532,6 +535,18 @@ int Employe::sectionPourDepartement(const QString &departement)
     return Aucune;
 }
 
+// Menus ouverts selon le poste. Pour donner des menus à un autre poste, ajouter une ligne ici.
+QList<int> Employe::sectionsAutorisees(const QString &poste, const QString &departement)
+{
+    const QString p = simplifier(poste);
+    if (p == "livreur")    return { SecCommandes, SecLivraisons };
+    if (p == "technicien") return { SecPersonnel, SecLivraisons };
+
+    // Poste sans règle : la section de son département
+    const int section = sectionPourDepartement(departement);
+    return section == Aucune ? QList<int>() : QList<int>{ section };
+}
+
 Employe::Resultat Employe::verifierIdentifiants(const QString &email, const QString &password)
 {
     s_attenteOk = false;
@@ -540,19 +555,19 @@ Employe::Resultat Employe::verifierIdentifiants(const QString &email, const QStr
 
     if (id == ADMIN_EMAIL) {
         if (hash(password) != ADMIN_HASH) return Resultat::Refuse;
-        s_attente = Compte{ id, QString(), "Administrateur", "Administration", true, 0 };
+        s_attente = Compte{ id, QString(), "Administrateur", "Administration", "Administrateur", true, {} };
         s_attenteOk = true;
         return Resultat::Ok;
     }
 
-    QString nom, departement, mailEnBase;
-    if (!Employe::authentifier(id, password, &nom, &departement, &mailEnBase))
+    QString nom, departement, mailEnBase, poste;
+    if (!Employe::authentifier(id, password, &nom, &departement, &mailEnBase, &poste))
         return Resultat::Refuse;
 
-    const int section = sectionPourDepartement(departement);
-    if (section == Aucune) return Resultat::SansAcces;
+    const QList<int> sections = sectionsAutorisees(poste, departement);
+    if (sections.isEmpty()) return Resultat::SansAcces;
 
-    s_attente = Compte{ id, mailEnBase, nom, departement, false, section };
+    s_attente = Compte{ id, mailEnBase, nom, departement, poste, false, sections };
     s_attenteOk = true;
     return Resultat::Ok;
 }
@@ -618,6 +633,7 @@ bool Employe::isAdmin()    { return s_ouverte && s_courant.admin; }
 QString Employe::nomConnecte()     { return s_ouverte ? s_courant.nom   : QString(); }
 QString Employe::emailConnecte()   { return s_ouverte ? s_courant.email : QString(); }
 QString Employe::departementConnecte() { return s_ouverte ? s_courant.departement : QString(); }
+QString Employe::posteConnecte()   { return s_ouverte ? s_courant.poste : QString(); }
 
 QString Employe::utilisateur()
 {
@@ -628,7 +644,7 @@ bool Employe::canAccess(int section)
 {
     if (!s_ouverte) return false;
     if (s_courant.admin) return true;
-    return section != Aucune && s_courant.section == section;
+    return section != Aucune && s_courant.sections.contains(section);
 }
 
 QString Employe::nomSection(int section)
@@ -811,7 +827,7 @@ private:
 };
 
 // Connexion commune à toute l'application (logique du module Personnel de Dhia, design WaterFlow) :
-//   1. e-mail + mot de passe (table EMPLOYE ; le département fixe le menu accessible)
+//   1. e-mail + mot de passe (table EMPLOYE ; le poste fixe les menus accessibles)
 //   2. code à 6 chiffres envoyé par e-mail (VerificationDialog)
 //   + « Mot de passe oublié ? » (RecuperationDialog, question de sécurité)
 // Compte intégré : admin / admin123 (accès complet, sans code), pour créer les premiers employés.
@@ -989,13 +1005,13 @@ private:
         const QString u=user->text().trimmed(), p=pass->text();
         if (u.isEmpty() || p.isEmpty()) { error->setText("Veuillez remplir les deux champs."); return; }
 
-        // Étape 1 : e-mail + mot de passe (table EMPLOYE ; le département fixe le menu accessible)
+        // Étape 1 : e-mail + mot de passe (table EMPLOYE ; le poste fixe les menus accessibles)
         switch (Employe::verifierIdentifiants(u, p)) {
         case Employe::Resultat::Refuse:
             error->setText("E-mail ou mot de passe incorrect (ou compte suspendu).");
             return;
         case Employe::Resultat::SansAcces:
-            error->setText("Ce compte n'est rattaché à aucun menu : vérifiez le département de l'employé.");
+            error->setText("Ce compte n'est rattaché à aucun menu : vérifiez le poste et le département de l'employé.");
             return;
         case Employe::Resultat::Ok:
             break;
@@ -1546,7 +1562,7 @@ bool Employe::lireFormulaire(Employe &e){
         ui->persLineEditReponse->setFocus();
         return false;
     }
-    if(Employe::sectionPourDepartement(ui->persComboDepartementFiche->currentText())==Employe::Aucune){
+    if(Employe::sectionsAutorisees(ui->persComboPoste->currentText(),ui->persComboDepartementFiche->currentText()).isEmpty()){
         QMessageBox::warning(page,"Département","Ce département n'ouvre aucun menu : l'employé ne pourra pas se connecter.\n"
                              "Choisissez Personnel, Équipements, Production & stocks, Commandes ou Livraisons.");
         return false;

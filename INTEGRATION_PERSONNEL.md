@@ -11,7 +11,7 @@ même design (thème jour / sombre, bandeau animé, cartes KPI).
 | Connexion par **e-mail + mot de passe** (table EMPLOYE, SHA-256) | `Employe::verifierIdentifiants`, `Employe::authentifier` |
 | **Code à 6 chiffres envoyé par e-mail** (10 min, 3 essais, « Renvoyer le code ») | `Employe::envoyerCode / verifierCode`, `Employe::envoyerMail` |
 | **Mot de passe oublié** par question de sécurité (+ e-mail d'alerte si mauvaise réponse) | `Employe::questionDe / reponseCorrecte / changerMotDePasse` |
-| **Menu selon le département** de l'employé | `Employe::canAccess`, `MainWindow::appliquerAcces` |
+| **Menu selon le poste** de l'employé | `Employe::sectionsAutorisees / canAccess`, `MainWindow::appliquerAcces` |
 | Fiche employé : mot de passe, question et réponse de sécurité, e-mail obligatoire et unique | `employe.cpp` |
 | Compte intégré `admin` / `admin123` (accès complet, sans code) | `employe.cpp` |
 
@@ -29,7 +29,15 @@ même design (thème jour / sombre, bandeau animé, cartes KPI).
   la session, l'envoi d'e-mails et la page Personnel. `Employe::utilisateur()` sert à l'historique
   des livraisons et aux bordereaux. Seul `smtp_config.h` reste à part (mot de passe, non publié).
 
-## Accès par département
+## Accès par poste
+
+| Poste de l'employé | Sections ouvertes |
+|---|---|
+| Technicien | Personnel, Livraisons |
+| Livreur | Commandes, Livraisons |
+| `admin` | Tout, y compris le tableau de bord |
+
+Un autre poste (ancienne saisie libre) ouvre la section de son département :
 
 | Département de l'employé | Section ouverte |
 |---|---|
@@ -37,7 +45,6 @@ même design (thème jour / sombre, bandeau animé, cartes KPI).
 | Commandes | Commandes |
 | Livraisons (ou Logistique) | Livraisons |
 | Équipements, Production & stocks | (modules pas encore intégrés : aucune page visible) |
-| `admin` | Tout, y compris le tableau de bord |
 
 Le tableau de bord (vue des trois modules) est réservé à l'administrateur.
 
@@ -64,7 +71,7 @@ public : régénérez le mot de passe d'application si c'est déjà le cas.
 1. Démarrer, se connecter en `admin` / `admin123` : les 4 sections et le tableau de bord sont visibles.
 2. Personnel : créer un employé avec **votre vraie adresse e-mail**, département « Livraisons »,
    poste « Livreur », une zone, un mot de passe et une réponse. Vérifier les cartes KPI.
-3. Se déconnecter, se connecter avec cet e-mail : le code arrive par mail ; seule la page Livraisons est visible.
+3. Se déconnecter, se connecter avec cet e-mail : le code arrive par mail ; seules les pages Commandes et Livraisons sont visibles.
 4. Livraisons : créer une livraison dans la zone du livreur → il doit être attribué automatiquement.
 5. « Mot de passe oublié ? » : mauvaise réponse → accès refusé + e-mail d'alerte ; bonne réponse → nouveau mot de passe.
 6. Modifier un ancien employé sans compte : l'application exige un mot de passe et une réponse.
