@@ -1506,6 +1506,12 @@ bool Employe::lireFormulaire(Employe &e){
         QMessageBox::warning(page,"Données manquantes","Le nom et le prénom sont obligatoires.");
         return false;
     }
+    // Le nom et le prénom ne contiennent que des lettres, espaces, apostrophes ou tirets
+    static const QRegularExpression reNom("^\\p{L}[\\p{L} '-]*$");
+    if(!reNom.match(nom).hasMatch() || !reNom.match(prenom).hasMatch()){
+        QMessageBox::warning(page,"Nom invalide","Le nom et le prénom ne doivent contenir que des lettres (espaces, apostrophes et tirets acceptés).");
+        return false;
+    }
     static const QRegularExpression reTel("^\\+?[0-9\\s.()-]+$");
     const QString tel=ui->persLineEditTelephone->text().trimmed();
     if(!tel.isEmpty()){
