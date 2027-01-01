@@ -22,3 +22,11 @@ waterflow_pour_dhia.sql
 dhia_sauvegarde.sql
 _sauvegarde*/
 _sauvegarde*/
+
+# Qt generated files
+.qmake.stash
+Makefile
+Makefile.*
+debug/
+release/
+ui_*.h

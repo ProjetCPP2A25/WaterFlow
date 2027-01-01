@@ -22,8 +22,8 @@ SOURCES += \
     theme.cpp \
     commande.cpp \
     employe.cpp \
-    livraison.cpp 
-
+    livraison.cpp \
+    arduino.cpp
 HEADERS += \
     mainwindow.h \
     connection.h \
@@ -32,8 +32,8 @@ HEADERS += \
     livraison.h \
     theme.h \
     style.h \
-    smtp_config.h 
-
+    smtp_config.h \
+    arduino.h
 # Interface UNIQUE : un seul fichier .ui (dashboard + Commandes + Livraisons + Personnel)
 FORMS += \
     mainwindow.ui
